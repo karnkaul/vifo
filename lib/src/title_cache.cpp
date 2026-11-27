@@ -114,9 +114,14 @@ auto EpisodeCache::get_season(CachedSeries& series, int const season_number) -> 
 		.season_number = season_number,
 	});
 
-	klib_assert(series.omdb_title.has_value());
+	auto const search_title = [&] -> std::string_view {
+		if (series.omdb_title) {
+			return series.omdb_title->title;
+		}
+		return series.inferred_title;
+	}();
 
-	auto result = m_omdb->search_season(series.omdb_title->title, season_number);
+	auto result = m_omdb->search_season(search_title, season_number);
 	if (!result) {
 		m_log.warn("Failed to fetch S{:02} for series: '{}'", season_number, series.inferred_title);
 		return season;

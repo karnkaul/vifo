@@ -51,27 +51,12 @@ void from_json(dj::Json const& json, SeriesTemplate& out) {
 	}
 }
 
-void from_json(dj::Json const& json, SubtitleTemplate& out) {
-	auto const& source = [&] -> dj::Json const& {
-		if (json.is_string()) {
-			return json;
-		}
-		return json["file"];
-	}();
-	if (source) {
-		from_json(source, out.file);
-	}
-}
-
 void from_json(dj::Json const& json, Templates& out) {
 	if (auto const& movie = json.at("movie")) {
 		from_json(movie, out.movie);
 	}
 	if (auto const& series = json.at("series")) {
 		from_json(series, out.series);
-	}
-	if (auto const& subtitle = json.at("subtitle")) {
-		from_json(subtitle, out.subtitle);
 	}
 }
 } // namespace

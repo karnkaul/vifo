@@ -3,6 +3,8 @@ export module vifo.types;
 export import klib.core;
 
 export namespace vifo {
+namespace fs = std::filesystem;
+
 struct Error {
 	enum class Type : std::int8_t {
 		Argument = 101,
@@ -93,14 +95,19 @@ struct SeriesTemplate {
 	std::string_view series_directory{};
 };
 
-struct SubtitleTemplate {
-	std::string_view file{};
-};
-
 struct Templates {
 	MovieTemplate movie{};
 	SeriesTemplate series{};
-	SubtitleTemplate subtitle{};
+};
+
+struct Manifest {
+	struct Entry {
+		fs::path source{};
+		fs::path destination{};
+	};
+
+	fs::path destination_root{};
+	std::vector<Entry> entries{};
 };
 } // namespace vifo
 

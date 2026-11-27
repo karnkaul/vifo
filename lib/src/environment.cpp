@@ -21,8 +21,6 @@ void Environment::set_title(TitleInfo title_info) {
 		set_value(Identifier::SeasonIndex, std::format("{}", SeasonIndex{.season = title_info.episode_index->season}));
 		set_value(Identifier::EpisodeIndex, std::format("{}", *title_info.episode_index));
 	}
-
-	set_value(Identifier::SubtitleNumber, "1");
 }
 
 auto Environment::interpolate(Expression const& expression) const -> std::string {
@@ -48,12 +46,8 @@ auto Interpolator::create(Templates const& templates) -> Result<Interpolator> {
 			ret.m_movie = std::move(movie);
 			return SeriesExpression::create(templates.series);
 		})
-		.and_then([&](SeriesExpression series) {
+		.transform([&](SeriesExpression series) {
 			ret.m_series = std::move(series);
-			return SubtitleExpression::create(templates.subtitle);
-		})
-		.transform([&](SubtitleExpression subtitle) {
-			ret.m_subtitle = std::move(subtitle);
 			return std::move(ret);
 		});
 }
@@ -80,9 +74,5 @@ auto Interpolator::interpolate_series_directory(Environment const& environment) 
 
 auto Interpolator::interpolate_season_directory(Environment const& environment) const -> std::string {
 	return environment.interpolate(get_series_expression().get_season_directory());
-}
-
-auto Interpolator::interpolate_subtitle(Environment const& environment) const -> std::string {
-	return environment.interpolate(get_subtitle_expression().get_file());
 }
 } // namespace vifo

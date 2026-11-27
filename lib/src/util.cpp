@@ -146,9 +146,26 @@ auto util::cleanup_title_text(std::string_view const text) -> std::string {
 }
 
 auto util::parent_or(fs::path const& path, fs::path const& fallback) -> fs::path {
-	if (path.has_parent_path()) {
-		return path.parent_path();
+	auto const target = fs::weakly_canonical(path);
+	if (target.has_parent_path()) {
+		return target.parent_path();
 	}
 	return fallback;
+}
+
+auto util::sanitize_for_path(std::string_view const text, char const replace) -> std::string {
+	static constexpr auto forbidden_v = std::array{'<', '>', ':', '\"', '|', '?', '*'};
+	auto ret = std::string{};
+	ret.reserve(text.size());
+	for (char c : text) {
+		if (std::ranges::find(forbidden_v, c) != forbidden_v.end()) {
+			if (replace == '\0') {
+				continue;
+			}
+			c = replace;
+		}
+		ret.push_back(c);
+	}
+	return ret;
 }
 } // namespace vifo

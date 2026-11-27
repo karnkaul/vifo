@@ -9,7 +9,6 @@ enum class Identifier : std::int8_t {
 	SeasonIndex,
 	EpisodeTitle,
 	EpisodeIndex,
-	SubtitleNumber,
 };
 auto const identifier_name_map = klib::EnumNameMap<Identifier>{
 	{Identifier::Title, "title"},
@@ -17,7 +16,6 @@ auto const identifier_name_map = klib::EnumNameMap<Identifier>{
 	{Identifier::EpisodeTitle, "episode_title"},
 	{Identifier::SeasonIndex, "season_index"},
 	{Identifier::EpisodeIndex, "episode_index"},
-	{Identifier::SubtitleNumber, "subtitle_number"},
 };
 
 class Expression {
@@ -58,29 +56,5 @@ class SeriesExpression {
 	Expression m_untitled_video;
 	Expression m_season_directory;
 	Expression m_series_directory;
-};
-
-class SubtitleExpression {
-  public:
-	[[nodiscard]] static auto create(SubtitleTemplate const& subtitle_template) -> Result<SubtitleExpression>;
-
-	[[nodiscard]] auto get_file() const -> Expression const& { return m_file; }
-
-  private:
-	Expression m_file;
-};
-
-class Expressions {
-  public:
-	[[nodiscard]] static auto create(Templates const& templates) -> Result<Expressions>;
-
-	[[nodiscard]] auto get_movie() const -> MovieExpression const& { return m_movie; }
-	[[nodiscard]] auto get_series() const -> SeriesExpression const& { return m_series; }
-	[[nodiscard]] auto get_subtitle() const -> SubtitleExpression const& { return m_subtitle; }
-
-  private:
-	MovieExpression m_movie;
-	SeriesExpression m_series;
-	SubtitleExpression m_subtitle;
 };
 } // namespace vifo

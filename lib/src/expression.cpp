@@ -70,29 +70,4 @@ auto SeriesExpression::create(SeriesTemplate const& series_template) -> Result<S
 			return std::move(ret);
 		});
 }
-
-auto SubtitleExpression::create(SubtitleTemplate const& subtitle_template) -> Result<SubtitleExpression> {
-	auto ret = SubtitleExpression{};
-	return Expression::create(subtitle_template.file).transform([&](Expression expression) {
-		ret.m_file = std::move(expression);
-		return std::move(ret);
-	});
-}
-
-auto Expressions::create(Templates const& templates) -> Result<Expressions> {
-	auto ret = Expressions{};
-	return MovieExpression::create(templates.movie)
-		.and_then([&](MovieExpression movie) {
-			ret.m_movie = std::move(movie);
-			return SeriesExpression::create(templates.series);
-		})
-		.and_then([&](SeriesExpression series) {
-			ret.m_series = std::move(series);
-			return SubtitleExpression::create(templates.subtitle);
-		})
-		.transform([&](SubtitleExpression subtitle) {
-			ret.m_subtitle = std::move(subtitle);
-			return std::move(ret);
-		});
-}
 } // namespace vifo

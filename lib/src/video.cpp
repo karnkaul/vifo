@@ -26,12 +26,12 @@ auto to_subtitle(fs::path const& path) -> VideoFile::Subtitle {
 
 class VideoDirectoryBuilder {
   public:
-	[[nodiscard]] auto operator()(fs::path path) -> VideoDirectory {
+	[[nodiscard]] auto operator()(fs::path const& path) -> VideoDirectory {
 		if (!fs::is_directory(path)) {
 			return {};
 		}
 
-		m_ret.path = std::move(path);
+		m_ret.path = fs::canonical(path);
 
 		collect_files();
 		triage_subtitles();
@@ -157,7 +157,7 @@ auto VideoDirectory::from_path(fs::path const& path) -> VideoDirectory {
 		return {};
 	}
 
-	auto ret = VideoDirectory{.path = util::parent_or(path)};
+	auto ret = VideoDirectory{.path = path.parent_path()};
 	ret.files.push_back(VideoFile{.path = path, .title = TitleInfo::from_filename(path)});
 
 	return ret;
