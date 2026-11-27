@@ -14,7 +14,7 @@ struct TitleInfo {
 	[[nodiscard]] auto to_table() const -> std::string;
 
 	std::string title{};
-	std::string title_1{};
+	std::string title_1{}; // TODO: rename
 	std::optional<EpisodeIndex> episode_index{};
 	int year{};
 };

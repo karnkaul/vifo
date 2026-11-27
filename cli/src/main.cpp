@@ -2,6 +2,7 @@ import vifo.config;
 import vifo.title_cache;
 import vifo.build_version;
 import vifo.video;
+import vifo.environment;
 
 import clap;
 
@@ -14,9 +15,11 @@ namespace {
 
 [[nodiscard]] auto run(int const argc, char const* const* argv) -> int {
 	auto path = std::string_view{};
+	auto config_path = std::string_view{};
 	auto spec = clap::spec::Parameters{
 		.parameters =
 			{
+				clap::named_option(config_path, "c,config"),
 				clap::positional_required(path, "PATH", "MediaInfo source text"),
 			},
 		.program =
@@ -31,11 +34,17 @@ namespace {
 	}
 
 	auto config_loader = ConfigLoader{};
-	config_loader.try_load();
+	config_loader.try_load(config_path);
 	auto const get_api_token = [&] {
 		return config_loader.config.omdb_api_token;
 	};
 
+	auto interpolator = Interpolator::create(config_loader.config.templates);
+	if (!interpolator) {
+		return handle_error(interpolator.error());
+	}
+
+	auto environment = Environment{};
 	auto title_cache = TitleCache{get_api_token};
 
 	auto video_directory = VideoDirectory::from_path(path);
@@ -45,14 +54,30 @@ namespace {
 		std::println("{}", video_file.title.to_table());
 
 		auto omdb_title = title_cache.get_omdb_title(video_file.title);
-		if (omdb_title) {
-			std::println("omdb:\n{}", omdb_title->to_table());
+		if (!omdb_title) {
+			std::println(std::cerr, "Failed to fetch OMDB data for: '{}'", video_file.title.title);
+			continue;
 		}
 
+		std::println("omdb:\n{}", omdb_title->to_table());
+		environment.set_title(std::move(*omdb_title));
+
+		std::println("movie video: '{}'", interpolator->interpolate_movie_video(environment));
+		std::println("movie directory: '{}'", interpolator->interpolate_movie_directory(environment));
+		std::println("titled episode: '{}'", interpolator->interpolate_titled_episode(environment));
+		std::println("untitled episode: '{}'", interpolator->interpolate_untitled_episode(environment));
+		std::println("season directory: '{}'", interpolator->interpolate_season_directory(environment));
+		std::println("series directory: '{}'", interpolator->interpolate_series_directory(environment));
+
 		std::println("subtitles:");
+		auto subtitle_number = 0;
 		for (auto const& subtitle : video_file.subtitles) {
+			++subtitle_number;
+			environment.set_value(Identifier::SubtitleNumber, std::format("{}", subtitle_number));
+
 			auto const relative = fs::relative(subtitle.path, path);
 			std::println("- {}", relative.generic_string());
+			std::println("subtitle file: '{}'", interpolator->interpolate_subtitle(environment));
 		}
 		std::println("");
 	}
