@@ -1,0 +1,67 @@
+export module vifo.types;
+
+export import klib.core;
+
+export namespace vifo {
+struct Error {
+	enum class Type : std::int8_t {
+		Argument = 101,
+		Regex,
+		Syntax,
+		Format,
+		Identify,
+		Http,
+		IO,
+		Duplicate,
+		Transform,
+	};
+
+	inline static auto const type_name_map = klib::EnumNameMap<Type>{
+		{Type::Argument, "InvalidArgument"},
+		{Type::Regex, "RegexError"},
+		{Type::Syntax, "SyntaxError"},
+		{Type::Format, "FormatError"},
+		{Type::Identify, "IdentifyError"},
+		{Type::Http, "HttpError"},
+		{Type::IO, "IOError"},
+		{Type::Duplicate, "DuplicateError"},
+		{Type::Transform, "TransformError"},
+	};
+
+	Type type{};
+	std::string message{};
+};
+
+enum struct ExitCode : std::int8_t { Success = 0 };
+[[nodiscard]] constexpr auto to_exit_code(Error::Type const type) { return static_cast<ExitCode>(type); }
+
+enum class Operation : std::int8_t { Rename, Copy, Delete };
+auto const operation_name_map = klib::EnumNameMap<Operation>{
+	{Operation::Rename, "Rename"},
+	{Operation::Copy, "Copy"},
+	{Operation::Delete, "Delete"},
+};
+
+enum class Outcome : std::int8_t { Success, Failure, Pass };
+auto const outcome_name_map = klib::EnumNameMap<Outcome>{
+	{Outcome::Success, "Success"},
+	{Outcome::Failure, "Failure"},
+	{Outcome::Pass, "Pass"},
+};
+
+enum class VideoType : std::int8_t { Movie, Episode };
+auto const video_type_name_map = klib::EnumNameMap<VideoType>{
+	{VideoType::Movie, "Movie"},
+	{VideoType::Episode, "Episode"},
+};
+
+enum class SubtitleFlag : std::uint8_t {
+	None = 0,
+	English = 1 << 0,
+};
+[[nodiscard]] constexpr auto enable_enum_bitops(SubtitleFlag /*unused*/) { return true; }
+
+template <typename Type>
+using Result = std::expected<Type, Error>;
+[[nodiscard]] auto to_error(Error::Type type, std::string_view msg) -> std::unexpected<Error>;
+} // namespace vifo

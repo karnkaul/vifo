@@ -2,19 +2,19 @@
   "packages": [
     {
       "uri": "karnkaul/djson",
-      "branch": "v3.1.6"
+      "branch": "feature/modules"
     },
     {
       "uri": "karnkaul/kcurl",
-      "branch": "v0.1.10"
+      "branch": "feature/modules"
     },
     {
       "uri": "karnkaul/klib",
-      "branch": "v0.6.10"
+      "branch": "feature/modules"
     },
     {
       "uri": "karnkaul/clap",
-      "branch": "v0.1.3"
+      "branch": "feature/modules"
     }
   ]
 }

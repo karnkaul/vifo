@@ -11,50 +11,22 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
   djson::djson
 )
 
-target_include_directories(${PROJECT_NAME} PRIVATE
-  src
-)
+set(version_module public/build_version.cppm)
+configure_file(${version_module}.in ${version_module} @ONLY)
 
-set(version_header include/vifo/build_version.hpp)
-configure_file(src/build_version.hpp.in ${version_header} @ONLY)
+file(GLOB_RECURSE modules LIST_DIRECTORIES false "public/*.cppm" "private/*.cppm")
+file(GLOB_RECURSE sources LIST_DIRECTORIES false "src/*.cpp")
 
-file(GLOB_RECURSE headers LIST_DIRECTORIES false "include/*.hpp")
-
-target_sources(${PROJECT_NAME} PUBLIC FILE_SET HEADERS
+target_sources(${PROJECT_NAME} PUBLIC FILE_SET CXX_MODULES
   BASE_DIRS
-  include
-  "${CMAKE_CURRENT_BINARY_DIR}/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}"
+  "${CMAKE_CURRENT_BINARY_DIR}"
 
   FILES
-  ${headers}
-  "${CMAKE_CURRENT_BINARY_DIR}/${version_header}"
+  ${modules}
+  "${CMAKE_CURRENT_BINARY_DIR}/${version_module}"
 )
 
-file(GLOB_RECURSE sources LIST_DIRECTORIES false "src/*.[hc]pp")
 target_sources(${PROJECT_NAME} PRIVATE
   ${sources}
 )
-
-target_precompile_headers(${PROJECT_NAME} PUBLIC
-  <algorithm>
-  <array>
-  <cstdint>
-  <expected>
-  <filesystem>
-  <functional>
-  <format>
-  <memory>
-  <optional>
-  <ranges>
-  <span>
-  <string>
-  <string_view>
-  <variant>
-  <vector>
-)
-
-if(WIN32)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE
-    _CRT_SECURE_NO_WARNINGS=1
-  )
-endif()

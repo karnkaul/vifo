@@ -7,7 +7,7 @@ if [[ ! -d ./lib ]]; then
   exit 1
 fi
 
-files=$(find lib cli tests -name "*.[hc]pp" -or -name "*.cppm")
+files=$(find lib cli tools tests -name "*.[hc]pp" -or -name "*.cppm")
 
 if [[ "$files" == "" ]]; then
   echo "-- No source files found"
