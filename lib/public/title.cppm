@@ -1,4 +1,4 @@
-export module vifo.core;
+export module vifo.title;
 
 export import vifo.types;
 export import klib.core;
@@ -17,24 +17,5 @@ struct TitleInfo {
 	std::string title_1{};
 	std::optional<EpisodeIndex> episode_index{};
 	int year{};
-	std::string resolution{};
-};
-
-struct VideoFile {
-	struct Subtitle {
-		fs::path path{};
-		SubtitleFlag flags{};
-	};
-
-	fs::path path{};
-	TitleInfo title{};
-	std::vector<Subtitle> subtitles{};
-};
-
-struct VideoDirectory {
-	[[nodiscard]] static auto from_directory(fs::path const& path) -> VideoDirectory;
-
-	fs::path path{};
-	std::vector<VideoFile> files{};
 };
 } // namespace vifo

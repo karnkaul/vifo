@@ -137,4 +137,18 @@ auto util::iequals(std::string_view const a, std::string_view const b) -> bool {
 	};
 	return std::ranges::all_of(std::views::zip(a, b), pred);
 }
+
+auto util::cleanup_title_text(std::string_view const text) -> std::string {
+	auto ret = std::string{text};
+	std::ranges::replace(ret, '.', ' ');
+	std::ranges::replace(ret, '_', ' ');
+	return ret;
+}
+
+auto util::parent_or(fs::path const& path, fs::path const& fallback) -> fs::path {
+	if (path.has_parent_path()) {
+		return path.parent_path();
+	}
+	return fallback;
+}
 } // namespace vifo

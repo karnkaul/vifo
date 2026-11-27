@@ -1,7 +1,7 @@
-import vifo.core;
 import vifo.config;
-import vifo.omdb;
+import vifo.title_cache;
 import vifo.build_version;
+import vifo.video;
 
 import clap;
 
@@ -32,24 +32,23 @@ namespace {
 
 	auto config_loader = ConfigLoader{};
 	config_loader.try_load();
-
-	auto omdb = omdb::IService::create([&] {
+	auto const get_api_token = [&] {
 		return config_loader.config.omdb_api_token;
-	});
+	};
 
-	auto video_files = std::vector<VideoFile>{};
-	if (fs::is_directory(path)) {
-		auto directory = VideoDirectory::from_directory(path);
-		video_files = std::move(directory.files);
-	} else {
-		auto video_file = VideoFile{.path = path};
-		video_file.title = TitleInfo::from_filename(video_file.path);
-		video_files.push_back(std::move(video_file));
-	}
+	auto title_cache = TitleCache{get_api_token};
 
-	for (auto const& video_file : video_files) {
+	auto video_directory = VideoDirectory::from_path(path);
+
+	for (auto const& video_file : video_directory.files) {
 		std::println("path\t: {}\n", video_file.path.generic_string());
 		std::println("{}", video_file.title.to_table());
+
+		auto omdb_title = title_cache.get_omdb_title(video_file.title);
+		if (omdb_title) {
+			std::println("omdb:\n{}", omdb_title->to_table());
+		}
+
 		std::println("subtitles:");
 		for (auto const& subtitle : video_file.subtitles) {
 			auto const relative = fs::relative(subtitle.path, path);

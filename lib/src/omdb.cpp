@@ -233,7 +233,7 @@ void from_string(dj::Json const& in, int& out) {
 	if (auto const i = text.find('-'); i > 0 && i < std::string_view::npos) {
 		end_index = i;
 	}
-	auto const _ = klib::string_to_number(text.substr(0, end_index), out);
+	out = klib::string_to_number(text.substr(0, end_index), out);
 }
 } // namespace
 } // namespace vifo
