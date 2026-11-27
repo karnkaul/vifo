@@ -16,7 +16,7 @@ void Environment::set_value(Identifier const identifier, std::string value) {
 void Environment::set_title(TitleInfo title_info) {
 	set_value(Identifier::Title, std::move(title_info.title));
 	set_value(Identifier::Year, std::format("{}", title_info.year));
-	set_value(Identifier::EpisodeTitle, std::move(title_info.title_1));
+	set_value(Identifier::EpisodeTitle, std::move(title_info.episode_title));
 	if (title_info.episode_index) {
 		set_value(Identifier::SeasonIndex, std::format("{}", SeasonIndex{.season = title_info.episode_index->season}));
 		set_value(Identifier::EpisodeIndex, std::format("{}", *title_info.episode_index));

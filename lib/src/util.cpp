@@ -145,14 +145,6 @@ auto util::cleanup_title_text(std::string_view const text) -> std::string {
 	return ret;
 }
 
-auto util::parent_or(fs::path const& path, fs::path const& fallback) -> fs::path {
-	auto const target = fs::weakly_canonical(path);
-	if (target.has_parent_path()) {
-		return target.parent_path();
-	}
-	return fallback;
-}
-
 auto util::sanitize_for_path(std::string_view const text, char const replace) -> std::string {
 	static constexpr auto forbidden_v = std::array{'<', '>', ':', '\"', '|', '?', '*'};
 	auto ret = std::string{};

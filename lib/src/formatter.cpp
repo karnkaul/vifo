@@ -21,51 +21,43 @@ Formatter::Formatter(TitleCache& title_cache, Interpolator const& interpolator)
 
 auto Formatter::format_directory(VideoDirectory const& directory) -> Manifest {
 	m_manifest = {};
-	m_manifest.destination_root = directory.path.parent_path();
+	m_manifest.root_directory = directory.path.parent_path();
 	for (auto const& video_file : directory.files) {
 		format_video(video_file);
 	}
 	return std::move(m_manifest);
 }
 
-void Formatter::format_movie(VideoFile const& video_file) {
-	if (video_file.path.empty()) {
-		return;
+auto Formatter::get_omdb_title(VideoFile const& source, bool const add_orphaned) -> std::optional<TitleInfo> {
+	if (source.path.empty()) {
+		return {};
 	}
 
-	auto omdb_title = m_title_cache->get_omdb_title(video_file.title);
-	if (!omdb_title) {
-		return;
+	auto omdb_title = m_title_cache->get_omdb_title(source.title);
+	if (!omdb_title && add_orphaned) {
+		push_orphan(source.path);
 	}
 
-	m_environment.set_title(std::move(*omdb_title));
-
-	auto const interpolated = m_interpolator->interpolate_movie_video(m_environment);
-	m_destination_prefix = util::sanitize_for_path(m_interpolator->interpolate_movie_directory(m_environment));
-
-	push_video(video_file, interpolated);
+	return omdb_title;
 }
 
-void Formatter::format_episode(VideoFile const& video_file) {
-	if (video_file.path.empty()) {
-		return;
+auto Formatter::interpolate_video(bool const has_episode_title) const -> std::string {
+	if (m_video_type == VideoType::Movie) {
+		return m_interpolator->interpolate_movie_video(m_environment);
 	}
 
-	auto omdb_title = m_title_cache->get_omdb_title(video_file.title);
-	if (!omdb_title) {
-		return;
+	if (has_episode_title) {
+		return m_interpolator->interpolate_titled_episode(m_environment);
 	}
 
-	auto const has_episode_title = !omdb_title->title_1.empty();
+	return m_interpolator->interpolate_untitled_episode(m_environment);
+}
 
-	m_environment.set_title(std::move(*omdb_title));
-
-	auto const interpolated = [&] {
-		if (has_episode_title) {
-			return m_interpolator->interpolate_titled_episode(m_environment);
-		}
-		return m_interpolator->interpolate_untitled_episode(m_environment);
-	}();
+void Formatter::set_destination_prefix() {
+	if (m_video_type == VideoType::Movie) {
+		m_destination_prefix = util::sanitize_for_path(m_interpolator->interpolate_movie_directory(m_environment));
+		return;
+	}
 
 	if (scope == Scope::Series) {
 		m_destination_prefix = util::sanitize_for_path(m_interpolator->interpolate_series_directory(m_environment));
@@ -74,29 +66,36 @@ void Formatter::format_episode(VideoFile const& video_file) {
 	}
 
 	auto const season_filename = util::sanitize_for_path(m_interpolator->interpolate_season_directory(m_environment));
-	if (season_filename.empty()) {
-		// TODO: warning
-	}
 	m_destination_prefix /= season_filename;
-
-	push_video(video_file, interpolated);
 }
 
 void Formatter::format_video(VideoFile const& video_file) {
 	if (video_file.title.is_episode()) {
-		format_episode(video_file);
+		m_video_type = VideoType::Episode;
 	} else {
-		format_movie(video_file);
+		m_video_type = VideoType::Movie;
 	}
+
+	auto omdb_title = get_omdb_title(video_file);
+	if (!omdb_title) {
+		return;
+	}
+
+	auto const has_episode_title = !omdb_title->episode_title.empty();
+	m_environment.set_title(std::move(*omdb_title));
+
+	auto const interpolated = interpolate_video(has_episode_title);
+	set_destination_prefix();
+	push_video(video_file, interpolated);
 }
 
-void Formatter::push_entry(fs::path source, fs::path const& destination_suffix) {
+void Formatter::push_entry(fs::path const& source, fs::path const& destination_suffix) {
 	auto entry = Manifest::Entry{
-		.source = std::move(source),
+		.source = fs::relative(source, m_manifest.root_directory),
 		.destination = m_destination_prefix / destination_suffix,
 	};
 
-	if (fs::canonical(entry.source) == fs::weakly_canonical(m_manifest.destination_root / entry.destination)) {
+	if (entry.source == entry.destination) {
 		return;
 	}
 
@@ -129,11 +128,13 @@ void Formatter::push_video(VideoFile const& source, std::string_view const inter
 	auto const sanitized = util::sanitize_for_path(interpolated);
 	auto const video_destination = fs::path{to_filename(source.path, sanitized)};
 	if (video_destination.empty()) {
-		// TODO
+		push_orphan(source.path);
 		return;
 	}
 
 	push_entry(source.path, video_destination);
 	push_subtitles(video_destination, source.subtitles);
 }
+
+void Formatter::push_orphan(fs::path path) { m_manifest.orphans.push_back(std::move(path)); }
 } // namespace vifo

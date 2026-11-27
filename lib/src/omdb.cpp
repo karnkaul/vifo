@@ -267,9 +267,3 @@ void vifo::from_json(dj::Json const& json, omdb::Series& out) {
 	from_json(json[json_key::plot_v], out.plot);
 	from_string(json[json_key::total_seasons_v], out.total_seasons);
 }
-
-namespace vifo::omdb {
-Database::Database(GetApiToken get_api_token, Curl const curl)
-	: m_service(IService::create(std::move(get_api_token), curl)) {}
-
-} // namespace vifo::omdb

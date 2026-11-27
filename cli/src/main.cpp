@@ -56,9 +56,12 @@ namespace {
 	auto video_directory = VideoDirectory::from_path(path);
 	auto const manifest = formatter.format_directory(video_directory);
 
-	std::println("destination root: {}", manifest.destination_root.generic_string());
+	std::println("{}/:", manifest.root_directory.generic_string());
 	for (auto const& entry : manifest.entries) {
-		std::println("{}", entry.destination.generic_string());
+		std::println("+ {}\n - {}", entry.destination.generic_string(), entry.source.generic_string());
+	}
+	for (auto const& path : manifest.orphans) {
+		std::println("? {}", path.generic_string());
 	}
 
 	return 0;

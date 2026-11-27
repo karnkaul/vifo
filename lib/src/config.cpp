@@ -67,7 +67,7 @@ auto ConfigLoader::try_load(fs::path const& custom_path) -> bool {
 	}
 
 	populate_config();
-	m_log.info("Config loaded from: {}", m_source.generic_string());
+	m_log.info("Config loaded from: {}", get_source().generic_string());
 
 	return true;
 }

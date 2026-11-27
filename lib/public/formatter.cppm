@@ -4,8 +4,6 @@ export import vifo.video;
 export import vifo.title_cache;
 export import vifo.environment;
 
-import klib.log;
-
 export namespace vifo {
 class Formatter {
   public:
@@ -15,21 +13,26 @@ class Formatter {
 
 	explicit Formatter(TitleCache& title_cache, Interpolator const& interpolator);
 
-	auto format_directory(VideoDirectory const& directory) -> Manifest;
+	[[nodiscard]] auto format_directory(VideoDirectory const& directory) -> Manifest;
 
 	std::string_view subtitles_directory{subtitles_directory_v};
 	Scope scope{Scope::Series};
 
   private:
-	void format_movie(VideoFile const& video_file);
-	void format_episode(VideoFile const& video_file);
+	enum class VideoType : std::int8_t { Movie, Episode };
+
+	[[nodiscard]] auto get_omdb_title(VideoFile const& source, bool add_orphaned = true) -> std::optional<TitleInfo>;
+
+	[[nodiscard]] auto interpolate_video(bool has_episode_title) const -> std::string;
+	void set_destination_prefix();
+
 	void format_video(VideoFile const& video_file);
 
-	void push_entry(fs::path source, fs::path const& destination_suffix);
+	void push_entry(fs::path const& source, fs::path const& destination_suffix);
 	void push_subtitles(fs::path const& video_destination, std::span<VideoFile::Subtitle const> subtitles);
 	void push_video(VideoFile const& source, std::string_view interpolated);
 
-	klib::log::Tagged m_log{"Formatter"};
+	void push_orphan(fs::path path);
 
 	klib::Ptr<TitleCache> m_title_cache;
 	klib::Ptr<Interpolator const> m_interpolator;
@@ -38,5 +41,7 @@ class Formatter {
 	Environment m_environment{};
 
 	Manifest m_manifest{};
+
+	VideoType m_video_type{};
 };
 } // namespace vifo

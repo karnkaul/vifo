@@ -130,7 +130,7 @@ auto EpisodeCache::get_season(CachedSeries& series, int const season_number) -> 
 	for (auto& omdb_episode : result->payload.episodes) {
 		auto episode = TitleInfo{
 			.title = result->payload.title,
-			.title_1 = std::move(omdb_episode.title),
+			.episode_title = std::move(omdb_episode.title),
 			.episode_index = EpisodeIndex{.season = season_number, .episode = omdb_episode.number},
 			.year = series.omdb_title->year,
 		};

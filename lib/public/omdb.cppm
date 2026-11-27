@@ -75,13 +75,3 @@ void from_json(dj::Json const& json, omdb::Episode& out);
 void from_json(dj::Json const& json, omdb::Season& out);
 void from_json(dj::Json const& json, omdb::Series& out);
 } // namespace vifo
-
-namespace vifo::omdb {
-class Database {
-  public:
-	explicit Database(GetApiToken get_api_token, Curl curl = Curl::Internal);
-
-  private:
-	std::unique_ptr<IService> m_service{};
-};
-} // namespace vifo::omdb

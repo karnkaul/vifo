@@ -51,12 +51,6 @@ auto const outcome_name_map = klib::EnumNameMap<Outcome>{
 	{Outcome::Pass, "Pass"},
 };
 
-enum class VideoType : std::int8_t { Movie, Episode };
-auto const video_type_name_map = klib::EnumNameMap<VideoType>{
-	{VideoType::Movie, "Movie"},
-	{VideoType::Episode, "Episode"},
-};
-
 enum class SubtitleFlag : std::uint8_t {
 	None = 0,
 	English = 1 << 0,
@@ -106,8 +100,22 @@ struct Manifest {
 		fs::path destination{};
 	};
 
-	fs::path destination_root{};
+	fs::path root_directory{};
 	std::vector<Entry> entries{};
+	std::vector<fs::path> orphans{};
+};
+
+struct TitleInfo {
+	[[nodiscard]] static auto from_filename(fs::path const& path) -> TitleInfo;
+
+	[[nodiscard]] auto is_episode() const -> bool { return episode_index.has_value(); }
+
+	[[nodiscard]] auto to_table() const -> std::string;
+
+	std::string title{};
+	std::string episode_title{};
+	std::optional<EpisodeIndex> episode_index{};
+	int year{};
 };
 } // namespace vifo
 

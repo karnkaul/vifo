@@ -3,8 +3,6 @@ export module vifo.util;
 export import vifo.types;
 
 export namespace vifo::util {
-namespace fs = std::filesystem;
-
 class RegexMatcher {
   public:
 	[[nodiscard]] static auto create(std::string_view pattern) -> Result<RegexMatcher>;
@@ -77,6 +75,5 @@ constexpr auto is_subtitle_file(std::string_view const extension) {
 	return std::ranges::find(subtitle_extensions_v, extension) != subtitle_extensions_v.end();
 }
 
-[[nodiscard]] auto parent_or(fs::path const& path, fs::path const& fallback = fs::current_path()) -> fs::path;
 [[nodiscard]] auto sanitize_for_path(std::string_view text, char replace = '\0') -> std::string;
 } // namespace vifo::util

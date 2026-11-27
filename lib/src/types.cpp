@@ -1,7 +1,6 @@
-module vifo.title;
+module vifo.types;
 
 import vifo.util;
-import klib.core;
 
 namespace vifo {
 namespace {
@@ -85,7 +84,7 @@ class TitleInfoBuilder {
 		}
 
 		if (!m_ret.title.empty() && m_ret.episode_index) {
-			util::join_to(m_ret.title_1, word);
+			util::join_to(m_ret.episode_title, word);
 		} else {
 			util::join_to(m_ret.title, word);
 		}
@@ -104,7 +103,7 @@ auto TitleInfo::to_table() const -> std::string {
 	auto row = std::vector<std::string>{};
 	row = {"title", title};
 	table.push_row(std::move(row));
-	row = {"title_1", title_1};
+	row = {"title_1", episode_title};
 	table.push_row(std::move(row));
 	row = {"index", episode_index ? std::format("{}", *episode_index) : std::string{}};
 	table.push_row(std::move(row));

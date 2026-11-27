@@ -125,15 +125,15 @@ class VideoDirectoryBuilder {
 	}
 
 	void trim_subtitles() {
-		static auto const pred = [](VideoFile::Subtitle const& subtitle) {
+		static auto const non_english = [](VideoFile::Subtitle const& subtitle) {
 			return (subtitle.flags & SubtitleFlag::English) == SubtitleFlag::None;
 		};
+		static auto const compare = [](VideoFile::Subtitle const& a, VideoFile::Subtitle const& b) {
+			return a.path < b.path;
+		};
 		for (auto& video : m_ret.files) {
-			if (video.subtitles.size() < 2) {
-				continue;
-			}
-
-			std::erase_if(video.subtitles, pred);
+			std::erase_if(video.subtitles, non_english);
+			std::ranges::sort(video.subtitles, compare);
 		}
 	}
 

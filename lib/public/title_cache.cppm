@@ -1,7 +1,7 @@
 export module vifo.title_cache;
 
 export import vifo.omdb;
-export import vifo.title;
+export import vifo.types;
 
 import klib.log;
 
