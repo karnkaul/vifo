@@ -23,7 +23,7 @@ class Matcher {
   public:
 	explicit Matcher() noexcept(false);
 
-	[[nodiscard]] auto match_episode_id(std::string_view text, int& out_season, int& out_episode) const -> bool;
+	[[nodiscard]] auto match_episode_index(std::string_view text, EpisodeIndex& out_index) const -> bool;
 	[[nodiscard]] auto match_year(std::string_view text, int& out_year) const -> bool;
 	[[nodiscard]] auto match_resolution(std::string_view text, std::string& out_resolution) const -> bool;
 

@@ -9,14 +9,13 @@ namespace fs = std::filesystem;
 struct TitleInfo {
 	[[nodiscard]] static auto from_filename(fs::path const& path) -> TitleInfo;
 
-	[[nodiscard]] auto is_episode() const -> bool { return season_id > 0 && episode_id > 0; }
+	[[nodiscard]] auto is_episode() const -> bool { return episode_index.has_value(); }
 
 	[[nodiscard]] auto to_table() const -> std::string;
 
 	std::string title{};
 	std::string title_1{};
-	int season_id{};
-	int episode_id{};
+	std::optional<EpisodeIndex> episode_index{};
 	int year{};
 	std::string resolution{};
 };

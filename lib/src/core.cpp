@@ -51,12 +51,6 @@ class TitleInfoBuilder {
 				}
 			}
 
-			if (is_next_season(word)) {
-				continue;
-			}
-			if (is_season(word)) {
-				continue;
-			}
 			if (is_regex_match(word)) {
 				continue;
 			}
@@ -71,29 +65,6 @@ class TitleInfoBuilder {
 	}
 
   private:
-	auto is_next_season(std::string_view const word) -> bool {
-		if (!m_next_is_season) {
-			return false;
-		}
-
-		m_next_is_season = false;
-		m_ret.season_id = klib::string_to_number(word, 0);
-		return true;
-	}
-
-	auto is_season(std::string_view word) -> bool {
-		if (word.front() != 'S' && word.front() != 's') {
-			return false;
-		}
-		word.remove_prefix(1);
-		if (word != "eason") {
-			return false;
-		}
-
-		m_next_is_season = true;
-		return true;
-	}
-
 	[[nodiscard]] auto is_regex_match(std::string_view const word) -> bool {
 		if (is_episode_id(word)) {
 			return true;
@@ -115,7 +86,13 @@ class TitleInfoBuilder {
 	}
 
 	auto is_episode_id(std::string_view const word) -> bool {
-		return get_matcher().match_episode_id(word, m_ret.season_id, m_ret.episode_id);
+		auto episode_index = EpisodeIndex{};
+		if (!get_matcher().match_episode_index(word, episode_index)) {
+			return false;
+		}
+
+		m_ret.episode_index = episode_index;
+		return true;
 	}
 
 	auto is_year(std::string_view const word) -> bool { return get_matcher().match_year(word, m_ret.year); }
@@ -132,7 +109,7 @@ class TitleInfoBuilder {
 			return;
 		}
 
-		if (!m_ret.title.empty() && m_ret.episode_id) {
+		if (!m_ret.title.empty() && m_ret.episode_index) {
 			util::join_to(m_ret.title_1, word);
 		} else {
 			util::join_to(m_ret.title, word);
@@ -141,7 +118,6 @@ class TitleInfoBuilder {
 
 	TitleInfo m_ret{};
 	bool m_skip_titles{};
-	bool m_next_is_season{};
 };
 } // namespace
 
@@ -155,9 +131,7 @@ auto TitleInfo::to_table() const -> std::string {
 	table.push_row(std::move(row));
 	row = {"title_1", title_1};
 	table.push_row(std::move(row));
-	row = {"season", std::format("{}", season_id)};
-	table.push_row(std::move(row));
-	row = {"episode", std::format("{}", episode_id)};
+	row = {"index", episode_index ? std::format("{}", *episode_index) : std::string{}};
 	table.push_row(std::move(row));
 	row = {"year", std::format("{}", year)};
 	table.push_row(std::move(row));
@@ -289,8 +263,7 @@ class VideoDirectoryBuilder {
 				return false;
 			}
 
-			return subtitle.title->season_id == out.title.season_id &&
-				   subtitle.title->episode_id == out.title.episode_id;
+			return subtitle.title->episode_index == out.title.episode_index;
 		};
 		std::erase_if(m_subtitles, pred);
 	}

@@ -64,21 +64,17 @@ auto RegexMatcher::get_cmatch(std::string_view const text) const -> std::cmatch 
 }
 
 Matcher::Matcher() noexcept(false)
-	: m_episode_id(create_regex_matcher(R"([Ss](\d{2})(?:[Ee](\d{2}))?)")),
+	: m_episode_id(create_regex_matcher(R"([Ss](\d{2})[Ee](\d{2}))")),
 	  m_year(create_regex_matcher(R"(([1-9]\d{3}))")),
 	  m_resolution(create_regex_matcher(R"(([1-9]\d{2}(?:\d)?[pi]))")) {}
 
-auto Matcher::match_episode_id(std::string_view const text, int& out_season, int& out_episode) const -> bool {
-	if (text.empty() || !m_episode_id.get_matches_to(m_matches, text) || m_matches.empty()) {
+auto Matcher::match_episode_index(std::string_view const text, EpisodeIndex& out_index) const -> bool {
+	if (text.empty() || !m_episode_id.get_matches_to(m_matches, text) || m_matches.size() != 2) {
 		return false;
 	}
 
-	out_season = klib::string_to_number(m_matches.at(0), 0);
-	if (m_matches.size() > 1) {
-		out_episode = klib::string_to_number(m_matches.at(1), 0);
-	} else {
-		out_episode = 0;
-	}
+	out_index.season = klib::string_to_number(m_matches.at(0), 0);
+	out_index.episode = klib::string_to_number(m_matches.at(1), 0);
 
 	return true;
 }

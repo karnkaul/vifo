@@ -1,4 +1,6 @@
 import vifo.core;
+import vifo.config;
+import vifo.omdb;
 import vifo.build_version;
 
 import clap;
@@ -27,6 +29,13 @@ namespace {
 	if (parse_result.should_early_exit()) {
 		return parse_result.return_code();
 	}
+
+	auto config_loader = ConfigLoader{};
+	config_loader.try_load();
+
+	auto omdb = omdb::IService::create([&] {
+		return config_loader.config.omdb_api_token;
+	});
 
 	auto video_files = std::vector<VideoFile>{};
 	if (fs::is_directory(path)) {
