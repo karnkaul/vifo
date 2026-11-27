@@ -80,6 +80,28 @@ using Result = std::expected<Type, Error>;
 	auto formatted_msg = std::format("{}: {}", Error::type_name_map.to_name(type), msg);
 	return std::unexpected{Error{.type = type, .message = std::move(formatted_msg)}};
 }
+
+struct MovieTemplate {
+	std::string_view video{};
+	std::string_view directory{};
+};
+
+struct SeriesTemplate {
+	std::string_view titled_video{};
+	std::string_view untitled_video{};
+	std::string_view season_directory{};
+	std::string_view series_directory{};
+};
+
+struct SubtitleTemplate {
+	std::string_view file{};
+};
+
+struct Templates {
+	MovieTemplate movie{};
+	SeriesTemplate series{};
+	SubtitleTemplate subtitle{};
+};
 } // namespace vifo
 
 template <>

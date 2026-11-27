@@ -1,6 +1,6 @@
 export module vifo.config;
 
-export import std;
+export import vifo.types;
 
 import klib.log;
 import djson;
@@ -10,6 +10,7 @@ namespace fs = std::filesystem;
 
 struct Config {
 	std::string_view omdb_api_token{};
+	Templates templates{};
 };
 
 class ConfigLoader {

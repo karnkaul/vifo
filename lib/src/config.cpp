@@ -26,6 +26,54 @@ namespace {
 
 	return ret;
 }
+
+void from_json(dj::Json const& json, MovieTemplate& out) {
+	if (auto const& directory = json.at("directory")) {
+		from_json(directory, out.directory);
+	}
+	if (auto const& video = json.at("video")) {
+		from_json(video, out.video);
+	}
+}
+
+void from_json(dj::Json const& json, SeriesTemplate& out) {
+	if (auto const& directory = json.at("season_directory")) {
+		from_json(directory, out.season_directory);
+	}
+	if (auto const& directory = json.at("series_directory")) {
+		from_json(directory, out.series_directory);
+	}
+	if (auto const& video = json.at("titled_video")) {
+		from_json(video, out.titled_video);
+	}
+	if (auto const& video = json.at("untitled_video")) {
+		from_json(video, out.untitled_video);
+	}
+}
+
+void from_json(dj::Json const& json, SubtitleTemplate& out) {
+	auto const& source = [&] -> dj::Json const& {
+		if (json.is_string()) {
+			return json;
+		}
+		return json["file"];
+	}();
+	if (source) {
+		from_json(source, out.file);
+	}
+}
+
+void from_json(dj::Json const& json, Templates& out) {
+	if (auto const& movie = json.at("movie")) {
+		from_json(movie, out.movie);
+	}
+	if (auto const& series = json.at("series")) {
+		from_json(series, out.series);
+	}
+	if (auto const& subtitle = json.at("subtitle")) {
+		from_json(subtitle, out.subtitle);
+	}
+}
 } // namespace
 
 auto ConfigLoader::try_load(fs::path const& custom_path) -> bool {
@@ -85,6 +133,9 @@ auto ConfigLoader::load_json(fs::path path) -> bool {
 void ConfigLoader::populate_config() {
 	if (auto const& omdb_api_token = m_json.at("omdb_api_token")) {
 		from_json(omdb_api_token, config.omdb_api_token);
+	}
+	if (auto const& templates = m_json.at("templates")) {
+		from_json(templates, config.templates);
 	}
 }
 } // namespace vifo
