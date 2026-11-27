@@ -61,6 +61,12 @@ enum class SubtitleFlag : std::uint8_t {
 };
 [[nodiscard]] constexpr auto enable_enum_bitops(SubtitleFlag /*unused*/) { return true; }
 
+struct SeasonIndex {
+	auto operator==(SeasonIndex const&) const -> bool = default;
+
+	int season{};
+};
+
 struct EpisodeIndex {
 	auto operator==(EpisodeIndex const&) const -> bool = default;
 
@@ -80,5 +86,12 @@ template <>
 struct std::formatter<vifo::EpisodeIndex> : klib::FormatParser {
 	static auto format(vifo::EpisodeIndex const index, format_context& fc) -> format_context::iterator {
 		return format_to(fc.out(), "S{:02}E{:02}", index.season, index.episode);
+	}
+};
+
+template <>
+struct std::formatter<vifo::SeasonIndex> : klib::FormatParser {
+	static auto format(vifo::SeasonIndex const index, format_context& fc) -> format_context::iterator {
+		return format_to(fc.out(), "S{:02}", index.season);
 	}
 };
