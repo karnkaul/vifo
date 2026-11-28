@@ -1,6 +1,8 @@
 import vifo.config;
 import vifo.build_version;
 import vifo.formatter;
+import vifo.renamer;
+import vifo.util;
 
 import clap;
 import klib.log;
@@ -9,10 +11,10 @@ namespace vifo::cli {
 namespace {
 [[nodiscard]] auto handle_error(Error const& error) {
 	std::println(std::cerr, "{}", error.message);
-	return static_cast<int>(error.type);
+	return to_exit_code(error.type);
 }
 
-[[nodiscard]] auto run(int const argc, char const* const* argv) -> int {
+[[nodiscard]] auto run(int const argc, char const* const* argv) -> ExitCode {
 	auto path = std::string_view{};
 	auto config_path = std::string_view{};
 	auto season_scope = bool{};
@@ -31,7 +33,7 @@ namespace {
 	};
 	auto const parse_result = clap::parse_main(std::move(spec), argc, argv);
 	if (parse_result.should_early_exit()) {
-		return parse_result.return_code();
+		return static_cast<ExitCode>(parse_result.return_code());
 	}
 
 	auto config_loader = ConfigLoader{};
@@ -64,14 +66,19 @@ namespace {
 		std::println("? {}", path.generic_string());
 	}
 
-	return 0;
+	if (!util::prompt_confirmation("rename?")) {
+		return to_exit_code(Error::Type::Aborted);
+	}
+
+	auto renamer = Renamer{};
+	return renamer.perform_renames(manifest);
 }
 } // namespace
 } // namespace vifo::cli
 
 int main(int argc, char** argv) {
 	try {
-		return vifo::cli::run(argc, argv);
+		return static_cast<int>(vifo::cli::run(argc, argv));
 	} catch (std::exception const& e) {
 		std::println(std::cerr, "PANIC: {}", e.what());
 		return 1;

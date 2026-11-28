@@ -6,29 +6,24 @@ export namespace vifo {
 namespace fs = std::filesystem;
 
 struct Error {
-	// TODO: cleanup, don't need most anymore
 	enum class Type : std::int8_t {
 		Argument = 101,
 		Regex,
 		Syntax,
-		Format,
-		Identify,
-		Http,
-		IO,
-		Duplicate,
-		Transform,
+		TargetExists,
+		DirectoryCreation,
+		Rename,
+		Aborted,
 	};
 
 	inline static auto const type_name_map = klib::EnumNameMap<Type>{
 		{Type::Argument, "InvalidArgument"},
 		{Type::Regex, "RegexError"},
 		{Type::Syntax, "SyntaxError"},
-		{Type::Format, "FormatError"},
-		{Type::Identify, "IdentifyError"},
-		{Type::Http, "HttpError"},
-		{Type::IO, "IOError"},
-		{Type::Duplicate, "DuplicateError"},
-		{Type::Transform, "TransformError"},
+		{Type::TargetExists, "TargetExists"},
+		{Type::DirectoryCreation, "DirectoryCreationFailure"},
+		{Type::Rename, "RenameFailure"},
+		{Type::Aborted, "Aborted"},
 	};
 
 	Type type{};
