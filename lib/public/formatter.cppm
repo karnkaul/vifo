@@ -7,11 +7,12 @@ export import vifo.environment;
 export namespace vifo {
 class Formatter {
   public:
-	enum class Scope : std::int8_t { Series, Season };
+	using Scope = FormatScope;
 
 	static constexpr std::string_view subtitles_directory_v{"subs"};
 
-	explicit Formatter(TitleCache& title_cache, Interpolator const& interpolator);
+	[[nodiscard]] static auto create(std::shared_ptr<TitleCache> title_cache, Templates const& templates)
+		-> Result<Formatter>;
 
 	[[nodiscard]] auto format_directory(VideoDirectory const& directory) -> Manifest;
 
@@ -34,8 +35,8 @@ class Formatter {
 
 	void push_orphan(fs::path path);
 
-	klib::Ptr<TitleCache> m_title_cache;
-	klib::Ptr<Interpolator const> m_interpolator;
+	std::shared_ptr<TitleCache> m_title_cache;
+	Interpolator m_interpolator;
 
 	fs::path m_destination_prefix{};
 	Environment m_environment{};

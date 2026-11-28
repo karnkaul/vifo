@@ -54,12 +54,9 @@ enum class Curl : std::int8_t {
 	External,
 };
 
-using GetApiToken = std::move_only_function<std::string_view()>;
-
 class IService : public klib::Polymorphic {
   public:
-	[[nodiscard]] static auto create(GetApiToken get_api_token, Curl curl = Curl::Internal)
-		-> std::unique_ptr<IService>;
+	[[nodiscard]] static auto create(std::string api_token, Curl curl = Curl::Internal) -> std::unique_ptr<IService>;
 
 	[[nodiscard]] virtual auto search_generic(std::string_view title) const -> http::Result<dj::Json> = 0;
 	[[nodiscard]] virtual auto search_movie(std::string_view title) const -> http::Result<Movie> = 0;

@@ -22,7 +22,7 @@ class MovieCache {
 		std::optional<TitleInfo> omdb_title{};
 	};
 
-	klib::log::Tagged m_log{"MovieCache"};
+	klib::log::Typed<MovieCache> m_log{};
 	klib::Ptr<omdb::IService const> m_omdb{};
 
 	std::vector<CachedMovie> m_movies{};
@@ -52,7 +52,7 @@ class EpisodeCache {
 	[[nodiscard]] auto get_series(TitleInfo const& inferred) -> CachedSeries&;
 	[[nodiscard]] auto get_season(CachedSeries& series, int season_number) -> CachedSeason&;
 
-	klib::log::Tagged m_log{"EpisodeCache"};
+	klib::log::Typed<EpisodeCache> m_log{};
 	klib::Ptr<omdb::IService const> m_omdb{};
 
 	std::vector<CachedSeries> m_series{};
@@ -60,7 +60,7 @@ class EpisodeCache {
 
 class TitleCache {
   public:
-	explicit TitleCache(omdb::GetApiToken get_api_token, omdb::Curl curl = omdb::Curl::Internal);
+	explicit TitleCache(std::string api_token, omdb::Curl curl = omdb::Curl::Internal);
 
 	[[nodiscard]] auto get_omdb_title(TitleInfo const& inferred) -> std::optional<TitleInfo>;
 

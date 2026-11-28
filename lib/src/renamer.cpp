@@ -1,15 +1,6 @@
 module vifo.renamer;
 
 namespace vifo {
-namespace {
-[[nodiscard]] constexpr auto prioritize(ExitCode const current, ExitCode const next) {
-	if (current != ExitCode::Success) {
-		return current;
-	}
-	return next;
-}
-} // namespace
-
 auto Renamer::perform_rename(fs::path const& source, fs::path const& destination) const -> ExitCode {
 	if (fs::exists(destination)) {
 		return handle_error(Error::Type::TargetExists, destination);
@@ -30,17 +21,24 @@ auto Renamer::perform_rename(fs::path const& source, fs::path const& destination
 	return ExitCode::Success;
 }
 
-auto Renamer::perform_renames(Manifest const& manifest) const -> ExitCode {
-	auto ret = ExitCode::Success;
+auto Renamer::perform_renames(Manifest const& manifest) const -> Report {
+	auto ret = Report{.exit_code = ExitCode::Success};
 	for (auto const& entry : manifest.entries) {
 		if (entry.source == entry.destination) {
+			ret.success.push_back(entry);
 			continue;
 		}
 
 		auto const source = manifest.root_directory / entry.source;
 		auto const destination = manifest.root_directory / entry.destination;
 		auto const result = perform_rename(source, destination);
-		ret = prioritize(ret, result);
+		if (result == ExitCode::Success) {
+			ret.success.push_back(entry);
+		} else {
+			ret.failure.push_back(entry);
+		}
+
+		ret.exit_code = prioritize(ret.exit_code, result);
 	}
 	return ret;
 }

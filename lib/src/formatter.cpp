@@ -15,9 +15,18 @@ namespace {
 }
 } // namespace
 
-Formatter::Formatter(TitleCache& title_cache, Interpolator const& interpolator)
-	: m_title_cache(&title_cache),
-	  m_interpolator(&interpolator) {}
+auto Formatter::create(std::shared_ptr<TitleCache> title_cache, Templates const& templates) -> Result<Formatter> {
+	if (!title_cache) {
+		return to_error(Error::Type::Argument, "Passed TitleCache is null");
+	}
+
+	auto ret = Formatter{};
+	ret.m_title_cache = std::move(title_cache);
+	return Interpolator::create(templates).transform([&](Interpolator interpolator) {
+		ret.m_interpolator = std::move(interpolator);
+		return std::move(ret);
+	});
+}
 
 auto Formatter::format_directory(VideoDirectory const& directory) -> Manifest {
 	m_manifest = {};
@@ -43,29 +52,29 @@ auto Formatter::get_omdb_title(VideoFile const& source, bool const add_orphaned)
 
 auto Formatter::interpolate_video(bool const has_episode_title) const -> std::string {
 	if (m_video_type == VideoType::Movie) {
-		return m_interpolator->interpolate_movie_video(m_environment);
+		return m_interpolator.interpolate_movie_video(m_environment);
 	}
 
 	if (has_episode_title) {
-		return m_interpolator->interpolate_titled_episode(m_environment);
+		return m_interpolator.interpolate_titled_episode(m_environment);
 	}
 
-	return m_interpolator->interpolate_untitled_episode(m_environment);
+	return m_interpolator.interpolate_untitled_episode(m_environment);
 }
 
 void Formatter::set_destination_prefix() {
 	if (m_video_type == VideoType::Movie) {
-		m_destination_prefix = util::sanitize_for_path(m_interpolator->interpolate_movie_directory(m_environment));
+		m_destination_prefix = util::sanitize_for_path(m_interpolator.interpolate_movie_directory(m_environment));
 		return;
 	}
 
 	if (scope == Scope::Series) {
-		m_destination_prefix = util::sanitize_for_path(m_interpolator->interpolate_series_directory(m_environment));
+		m_destination_prefix = util::sanitize_for_path(m_interpolator.interpolate_series_directory(m_environment));
 	} else {
 		m_destination_prefix.clear();
 	}
 
-	auto const season_filename = util::sanitize_for_path(m_interpolator->interpolate_season_directory(m_environment));
+	auto const season_filename = util::sanitize_for_path(m_interpolator.interpolate_season_directory(m_environment));
 	m_destination_prefix /= season_filename;
 }
 
@@ -90,7 +99,7 @@ void Formatter::format_video(VideoFile const& video_file) {
 }
 
 void Formatter::push_entry(fs::path const& source, fs::path const& destination_suffix) {
-	auto entry = Manifest::Entry{
+	auto entry = RenameEntry{
 		.source = fs::relative(source, m_manifest.root_directory),
 		.destination = m_destination_prefix / destination_suffix,
 	};

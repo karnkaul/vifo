@@ -140,8 +140,8 @@ auto EpisodeCache::get_season(CachedSeries& series, int const season_number) -> 
 	return season;
 }
 
-TitleCache::TitleCache(omdb::GetApiToken get_api_token, omdb::Curl const curl)
-	: m_omdb(omdb::IService::create(std::move(get_api_token), curl)),
+TitleCache::TitleCache(std::string api_token, omdb::Curl const curl)
+	: m_omdb(omdb::IService::create(std::move(api_token), curl)),
 	  m_movie_cache(*m_omdb),
 	  m_episode_cache(*m_omdb) {}
 

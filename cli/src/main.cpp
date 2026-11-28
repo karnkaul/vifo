@@ -1,11 +1,7 @@
-import vifo.config;
+import vifo.agent;
 import vifo.build_version;
-import vifo.formatter;
-import vifo.renamer;
-import vifo.util;
 
 import clap;
-import klib.log;
 
 namespace vifo::cli {
 namespace {
@@ -18,11 +14,13 @@ namespace {
 	auto path = std::string_view{};
 	auto config_path = std::string_view{};
 	auto season_scope = bool{};
+	auto dry_run = bool{};
 	auto spec = clap::spec::Parameters{
 		.parameters =
 			{
 				clap::named_option(config_path, "c,config"),
 				clap::named_flag(season_scope, "s,season"),
+				clap::named_flag(dry_run, "d,dry-run"),
 				clap::positional_required(path, "PATH", "MediaInfo source text"),
 			},
 		.program =
@@ -36,42 +34,16 @@ namespace {
 		return static_cast<ExitCode>(parse_result.return_code());
 	}
 
-	auto config_loader = ConfigLoader{};
-	config_loader.try_load(config_path);
-	auto const get_api_token = [&] {
-		return config_loader.config.omdb_api_token;
-	};
-
-	auto interpolator = Interpolator::create(config_loader.config.templates);
-	if (!interpolator) {
-		return handle_error(interpolator.error());
+	auto agent = Agent::create(config_path);
+	if (!agent) {
+		return handle_error(agent.error());
 	}
 
-	auto environment = Environment{};
-	auto title_cache = TitleCache{get_api_token};
-
-	auto formatter = Formatter{title_cache, *interpolator};
 	if (season_scope) {
-		formatter.scope = Formatter::Scope::Season;
+		agent->set_format_scope(FormatScope::Season);
 	}
 
-	auto video_directory = VideoDirectory::from_path(path);
-	auto const manifest = formatter.format_directory(video_directory);
-
-	std::println("{}/:", manifest.root_directory.generic_string());
-	for (auto const& entry : manifest.entries) {
-		std::println("+ {}\n - {}", entry.destination.generic_string(), entry.source.generic_string());
-	}
-	for (auto const& path : manifest.orphans) {
-		std::println("? {}", path.generic_string());
-	}
-
-	if (!util::prompt_confirmation("rename?")) {
-		return to_exit_code(Error::Type::Aborted);
-	}
-
-	auto renamer = Renamer{};
-	return renamer.perform_renames(manifest);
+	return agent->execute(path, dry_run);
 }
 } // namespace
 } // namespace vifo::cli

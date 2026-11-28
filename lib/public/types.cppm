@@ -32,12 +32,20 @@ struct Error {
 
 enum struct ExitCode : std::int8_t { Success = 0 };
 [[nodiscard]] constexpr auto to_exit_code(Error::Type const type) { return static_cast<ExitCode>(type); }
+[[nodiscard]] constexpr auto prioritize(ExitCode const current, ExitCode const next) {
+	if (current != ExitCode::Success) {
+		return current;
+	}
+	return next;
+}
 
 enum class SubtitleFlag : std::uint8_t {
 	None = 0,
 	English = 1 << 0,
 };
 [[nodiscard]] constexpr auto enable_enum_bitops(SubtitleFlag /*unused*/) { return true; }
+
+enum class FormatScope : std::int8_t { Series, Season };
 
 struct SeasonIndex {
 	auto operator==(SeasonIndex const&) const -> bool = default;
@@ -76,15 +84,21 @@ struct Templates {
 	SeriesTemplate series{};
 };
 
-struct Manifest {
-	struct Entry {
-		fs::path source{};
-		fs::path destination{};
-	};
+struct RenameEntry {
+	fs::path source{};
+	fs::path destination{};
+};
 
+struct Manifest {
 	fs::path root_directory{};
-	std::vector<Entry> entries{};
+	std::vector<RenameEntry> entries{};
 	std::vector<fs::path> orphans{};
+};
+
+struct Report {
+	ExitCode exit_code{};
+	std::vector<RenameEntry> success{};
+	std::vector<RenameEntry> failure{};
 };
 
 struct TitleInfo {
@@ -98,11 +112,6 @@ struct TitleInfo {
 	std::string episode_title{};
 	std::optional<EpisodeIndex> episode_index{};
 	int year{};
-};
-
-struct Report {
-	std::vector<Manifest::Entry> success{};
-	std::vector<Manifest::Entry> failure{};
 };
 } // namespace vifo
 

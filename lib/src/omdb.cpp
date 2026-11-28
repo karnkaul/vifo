@@ -70,7 +70,7 @@ template <typename T>
 
 class Service : public IService {
   public:
-	explicit Service(GetApiToken get_api_token, Curl const curl) : m_get_api_token(std::move(get_api_token)) {
+	explicit Service(std::string api_token, Curl const curl) : m_api_token(std::move(api_token)) {
 		if (curl == Curl::Internal) {
 			m_curl.emplace();
 		}
@@ -122,7 +122,7 @@ class Service : public IService {
 	[[nodiscard]] auto create_secret() const -> kcurl::http::Query {
 		return http::Query{
 			.key = std::string{key::apikey_v},
-			.value = std::string{m_get_api_token()},
+			.value = m_api_token,
 		};
 	}
 
@@ -132,7 +132,7 @@ class Service : public IService {
 
 	std::optional<kcurl::Curl> m_curl{};
 	HttpGateway m_gateway{};
-	mutable GetApiToken m_get_api_token{};
+	std::string m_api_token{};
 };
 } // namespace
 
@@ -167,8 +167,8 @@ void Series::serialize_to(std::string& out) const {
 				   plot);
 }
 
-auto IService::create(GetApiToken get_api_token, Curl const curl) -> std::unique_ptr<IService> {
-	return std::make_unique<Service>(std::move(get_api_token), curl);
+auto IService::create(std::string api_token, Curl const curl) -> std::unique_ptr<IService> {
+	return std::make_unique<Service>(std::move(api_token), curl);
 }
 } // namespace vifo::omdb
 
