@@ -100,7 +100,7 @@ auto Agent::execute(fs::path const& path, bool const dry_run) -> ExitCode {
 		return to_exit_code(Error::Type::Argument);
 	}
 
-	auto const manifest = m_formatter.format_directory(video_directory);
+	auto manifest = m_formatter.format_directory(video_directory);
 	if (manifest.entries.empty()) {
 		m_log.info("Nothing to format");
 		return ExitCode::Success;
@@ -135,7 +135,7 @@ auto Agent::execute(fs::path const& path, bool const dry_run) -> ExitCode {
 	}
 
 	auto renamer = Renamer{};
-	auto const report = renamer.perform_renames(manifest);
+	auto const report = renamer.perform_renames(std::move(manifest));
 
 	return report.exit_code;
 }

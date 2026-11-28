@@ -21,11 +21,11 @@ auto Renamer::perform_rename(fs::path const& source, fs::path const& destination
 	return ExitCode::Success;
 }
 
-auto Renamer::perform_renames(Manifest const& manifest) const -> Report {
+auto Renamer::perform_renames(Manifest manifest) const -> Report {
 	auto ret = Report{.exit_code = ExitCode::Success};
-	for (auto const& entry : manifest.entries) {
+	for (auto& entry : manifest.entries) {
 		if (entry.source == entry.destination) {
-			ret.success.push_back(entry);
+			ret.success.push_back(std::move(entry));
 			continue;
 		}
 
@@ -33,9 +33,9 @@ auto Renamer::perform_renames(Manifest const& manifest) const -> Report {
 		auto const destination = manifest.root_directory / entry.destination;
 		auto const result = perform_rename(source, destination);
 		if (result == ExitCode::Success) {
-			ret.success.push_back(entry);
+			ret.success.push_back(std::move(entry));
 		} else {
-			ret.failure.push_back(entry);
+			ret.failure.push_back(std::move(entry));
 		}
 
 		ret.exit_code = prioritize(ret.exit_code, result);

@@ -1,6 +1,6 @@
 export module vifo.video;
 
-export import vifo.types;
+export import vifo.title_info;
 
 export namespace vifo {
 struct VideoFile {

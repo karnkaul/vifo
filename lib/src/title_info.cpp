@@ -1,4 +1,4 @@
-module vifo.types;
+module vifo.title_info;
 
 import vifo.util;
 
