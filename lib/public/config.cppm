@@ -25,7 +25,7 @@ class ConfigLoader {
 	auto load_json(fs::path path) -> bool;
 	void populate_config();
 
-	klib::log::Tagged m_log{"ConfigLoader"};
+	klib::log::Typed<ConfigLoader> m_log{};
 
 	dj::Json m_json{};
 	fs::path m_source{};

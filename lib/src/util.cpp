@@ -160,4 +160,37 @@ auto util::sanitize_for_path(std::string_view const text, char const replace) ->
 	}
 	return ret;
 }
+
+auto util::perform_rename(fs::path const& source, fs::path const& destination) -> bool {
+	if (fs::exists(destination)) {
+		return false;
+	}
+
+	auto const parent = destination.parent_path();
+	auto err = std::error_code{};
+	if (!parent.empty() && !fs::exists(parent) && !fs::create_directories(parent, err)) {
+		return false;
+	}
+
+	fs::rename(source, destination, err);
+	return err == std::error_code{};
+}
+
+auto util::perform_renames(Manifest manifest) -> Report {
+	auto ret = Report{};
+	for (auto& entry : manifest.entries) {
+		if (entry.source == entry.destination) {
+			continue;
+		}
+
+		auto const source = manifest.root_directory / entry.source;
+		auto const destination = manifest.root_directory / entry.destination;
+		if (perform_rename(source, destination)) {
+			ret.success.push_back(std::move(entry));
+		} else {
+			ret.failure.push_back(std::move(entry));
+		}
+	}
+	return ret;
+}
 } // namespace vifo

@@ -6,6 +6,7 @@ export namespace vifo {
 namespace fs = std::filesystem;
 
 struct Error {
+	// TODO: cleanup, don't need most anymore
 	enum class Type : std::int8_t {
 		Argument = 101,
 		Regex,
@@ -36,20 +37,6 @@ struct Error {
 
 enum struct ExitCode : std::int8_t { Success = 0 };
 [[nodiscard]] constexpr auto to_exit_code(Error::Type const type) { return static_cast<ExitCode>(type); }
-
-enum class Operation : std::int8_t { Rename, Copy, Delete };
-auto const operation_name_map = klib::EnumNameMap<Operation>{
-	{Operation::Rename, "Rename"},
-	{Operation::Copy, "Copy"},
-	{Operation::Delete, "Delete"},
-};
-
-enum class Outcome : std::int8_t { Success, Failure, Pass };
-auto const outcome_name_map = klib::EnumNameMap<Outcome>{
-	{Outcome::Success, "Success"},
-	{Outcome::Failure, "Failure"},
-	{Outcome::Pass, "Pass"},
-};
 
 enum class SubtitleFlag : std::uint8_t {
 	None = 0,
@@ -116,6 +103,11 @@ struct TitleInfo {
 	std::string episode_title{};
 	std::optional<EpisodeIndex> episode_index{};
 	int year{};
+};
+
+struct Report {
+	std::vector<Manifest::Entry> success{};
+	std::vector<Manifest::Entry> failure{};
 };
 } // namespace vifo
 
