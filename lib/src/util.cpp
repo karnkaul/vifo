@@ -12,6 +12,41 @@ namespace {
 	}
 	return std::move(*matcher);
 }
+
+struct SplitPaths {
+	fs::path common_ancestor;
+	fs::path src_suffix;
+	fs::path dst_suffix;
+};
+
+[[nodiscard]] auto split_common_ancestor(fs::path const& src, fs::path const& dst) -> SplitPaths {
+	// Normalize lexical dot/dot-dot components first so "./a/b" matches "a/b"
+	auto const norm_src = src.lexically_normal();
+	auto const norm_dst = dst.lexically_normal();
+
+	auto const [it_src, it_dst] = std::ranges::mismatch(norm_src, norm_dst);
+
+	auto common = fs::path{};
+	for (auto it = norm_src.begin(); it != it_src; ++it) {
+		common /= *it;
+	}
+
+	auto src_rem = fs::path{};
+	for (auto it = it_src; it != norm_src.end(); ++it) {
+		src_rem /= *it;
+	}
+
+	auto dst_rem = fs::path{};
+	for (auto it = it_dst; it != norm_dst.end(); ++it) {
+		dst_rem /= *it;
+	}
+
+	return SplitPaths{
+		.common_ancestor = std::move(common),
+		.src_suffix = std::move(src_rem),
+		.dst_suffix = std::move(dst_rem),
+	};
+}
 } // namespace
 
 auto RegexMatcher::create(std::string_view const pattern) -> Result<RegexMatcher> {
@@ -160,6 +195,31 @@ auto util::sanitize_for_path(std::string_view const text, char const replace) ->
 		}
 		ret.push_back(c);
 	}
+	return ret;
+}
+
+auto util::to_entry_list(Manifest const& manifest) -> EntryList {
+	auto map = std::flat_map<fs::path, std::vector<RenameEntry>>{};
+	for (auto const& in : manifest.entries) {
+		auto split_paths = split_common_ancestor(in.source, in.destination);
+		auto out = RenameEntry{
+			.source = std::move(split_paths.src_suffix),
+			.destination = std::move(split_paths.dst_suffix),
+		};
+		map[split_paths.common_ancestor].push_back(std::move(out));
+	}
+
+	auto ret = EntryList{};
+	for (auto [prefix, entries] : map) {
+		if (prefix.empty()) {
+			ret.entries = std::move(entries);
+			continue;
+		}
+
+		auto directory = EntryList::Directory{.prefix = prefix, .entries = std::move(entries)};
+		ret.directories.push_back(std::move(directory));
+	}
+
 	return ret;
 }
 

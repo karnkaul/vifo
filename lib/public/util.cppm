@@ -77,5 +77,7 @@ constexpr auto is_subtitle_file(std::string_view const extension) {
 
 [[nodiscard]] auto sanitize_for_path(std::string_view text, char replace = '\0') -> std::string;
 
+[[nodiscard]] auto to_entry_list(Manifest const& manifest) -> EntryList;
+
 [[nodiscard]] auto prompt_confirmation(std::string_view message) -> bool;
 } // namespace vifo::util

@@ -100,6 +100,16 @@ struct Report {
 	std::vector<RenameEntry> success{};
 	std::vector<RenameEntry> failure{};
 };
+
+struct EntryList {
+	struct Directory {
+		fs::path prefix{};
+		std::vector<RenameEntry> entries{};
+	};
+
+	std::vector<RenameEntry> entries{};
+	std::vector<Directory> directories{};
+};
 } // namespace vifo
 
 template <>
