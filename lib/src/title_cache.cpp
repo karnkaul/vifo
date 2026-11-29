@@ -3,15 +3,6 @@ module vifo.title_cache;
 import vifo.util;
 
 namespace vifo {
-namespace {
-[[nodiscard]] constexpr auto to_year_if(int const year) -> std::optional<int> {
-	if (year <= 0) {
-		return {};
-	}
-	return year;
-}
-} // namespace
-
 auto MovieCache::CachedMovie::is_match(TitleInfo const& inferred) const -> bool {
 	if (!util::iequals(inferred.title, inferred_title)) {
 		return false;
@@ -41,7 +32,7 @@ auto MovieCache::get_omdb_title(TitleInfo const& inferred) -> std::optional<Titl
 		.inferred_year = inferred.year,
 	});
 
-	auto const result = m_omdb->search_movie(inferred.title, to_year_if(inferred.year));
+	auto const result = m_omdb->search_movie(inferred.title, inferred.year);
 	if (!result) {
 		m_log.warn("Failed to fetch movie: '{}'", inferred.title);
 		return {};
@@ -97,7 +88,7 @@ auto EpisodeCache::get_series(TitleInfo const& inferred) -> CachedSeries& {
 		.inferred_year = inferred.year,
 	});
 
-	auto result = m_omdb->search_series(inferred.title, to_year_if(inferred.year));
+	auto result = m_omdb->search_series(inferred.title, inferred.year);
 	if (!result) {
 		m_log.warn("Failed to find series: '{}'", inferred.title);
 		return series;
@@ -130,16 +121,16 @@ auto EpisodeCache::get_season(CachedSeries& series, int const season_number) -> 
 		return series.inferred_title;
 	}();
 
-	auto const year = [&] -> std::optional<int> {
-		if (series.omdb_title && series.omdb_title->year > 0) {
+	auto const year = [&] {
+		if (series.omdb_title) {
 			return series.omdb_title->year;
 		}
-		return to_year_if(series.inferred_year);
+		return series.inferred_year;
 	}();
 
 	auto result = m_omdb->search_season(search_title, season_number, year);
 	if (!result) {
-		m_log.warn("Failed to fetch S{:02} for series: '{}'", season_number, series.inferred_title);
+		m_log.warn("Failed to fetch {} for series: '{}'", SeasonIndex{.season = season_number}, series.inferred_title);
 		return season;
 	}
 
@@ -148,7 +139,7 @@ auto EpisodeCache::get_season(CachedSeries& series, int const season_number) -> 
 			.title = result->payload.title,
 			.episode_title = std::move(omdb_episode.title),
 			.episode_index = EpisodeIndex{.season = season_number, .episode = omdb_episode.number},
-			.year = series.omdb_title->year,
+			.year = year.value_or(0),
 		};
 		season.episodes.push_back(std::move(episode));
 	}

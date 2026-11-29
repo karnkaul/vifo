@@ -64,8 +64,10 @@ class App {
 			if (it.is_directory() || it.is_symlink() || !it.is_regular_file()) {
 				continue;
 			}
-			auto const result = mirror_file(it.path());
-			if (result != 0) {
+
+			auto const relative = fs::relative(it.path(), m_source);
+			auto const result = mirror_file(relative);
+			if (ret == 0) {
 				ret = result;
 			}
 		}

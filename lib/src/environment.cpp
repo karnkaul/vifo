@@ -15,12 +15,19 @@ void Environment::set_value(Identifier const identifier, std::string value) {
 
 void Environment::set_title(TitleInfo title_info) {
 	set_value(Identifier::Title, std::move(title_info.title));
-	set_value(Identifier::Year, std::format("{}", title_info.year));
+
+	auto year = title_info.year ? std::format("{}", *title_info.year) : std::string{};
+	set_value(Identifier::Year, std::move(year));
+
 	set_value(Identifier::EpisodeTitle, std::move(title_info.episode_title));
-	if (title_info.episode_index) {
-		set_value(Identifier::SeasonIndex, std::format("{}", SeasonIndex{.season = title_info.episode_index->season}));
-		set_value(Identifier::EpisodeIndex, std::format("{}", *title_info.episode_index));
-	}
+
+	auto season_index = title_info.episode_index
+							? std::format("{}", SeasonIndex{.season = title_info.episode_index->season})
+							: std::string{};
+	set_value(Identifier::SeasonIndex, std::move(season_index));
+
+	auto episode_index = title_info.episode_index ? std::format("{}", *title_info.episode_index) : std::string{};
+	set_value(Identifier::EpisodeIndex, std::move(episode_index));
 }
 
 auto Environment::interpolate(Expression const& expression) const -> std::string {

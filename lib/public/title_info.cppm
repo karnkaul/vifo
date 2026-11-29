@@ -13,6 +13,6 @@ struct TitleInfo {
 	std::string title{};
 	std::string episode_title{};
 	std::optional<EpisodeIndex> episode_index{};
-	int year{};
+	std::optional<int> year{};
 };
 } // namespace vifo

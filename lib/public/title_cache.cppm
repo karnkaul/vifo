@@ -17,7 +17,7 @@ class MovieCache {
 		[[nodiscard]] auto is_match(TitleInfo const& inferred) const -> bool;
 
 		std::string inferred_title{};
-		int inferred_year{};
+		std::optional<int> inferred_year{};
 
 		std::optional<TitleInfo> omdb_title{};
 	};
@@ -44,7 +44,7 @@ class EpisodeCache {
 		[[nodiscard]] auto is_match(TitleInfo const& inferred) const -> bool;
 
 		std::string inferred_title{};
-		int inferred_year{};
+		std::optional<int> inferred_year{};
 		std::optional<TitleInfo> omdb_title{};
 		std::vector<CachedSeason> seasons{};
 	};

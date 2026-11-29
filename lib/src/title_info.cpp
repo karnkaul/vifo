@@ -73,7 +73,14 @@ class TitleInfoBuilder {
 		return true;
 	}
 
-	auto is_year(std::string_view const word) -> bool { return get_matcher().match_year(word, m_ret.year); }
+	auto is_year(std::string_view const word) -> bool {
+		auto year = int{};
+		if (!get_matcher().match_year(word, year)) {
+			return false;
+		}
+		m_ret.year = year;
+		return true;
+	}
 
 	void join_word(std::string_view const word) {
 		if (m_skip_titles) {
@@ -107,7 +114,7 @@ auto TitleInfo::to_table() const -> std::string {
 	table.push_row(std::move(row));
 	row = {"index", episode_index ? std::format("{}", *episode_index) : std::string{}};
 	table.push_row(std::move(row));
-	row = {"year", std::format("{}", year)};
+	row = {"year", year ? std::format("{}", *year) : std::string{}};
 	table.push_row(std::move(row));
 
 	return table.serialize();
