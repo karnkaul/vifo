@@ -43,7 +43,7 @@ void print_manifest(Manifest const& manifest) {
 
 	next_number = 1;
 	for (auto const& directory : entry_list.directories) {
-		std::println("{}/", directory.prefix.generic_string());
+		std::println("{}", directory.prefix.generic_string());
 		next_number = print_entries(directory.entries, next_number);
 	}
 }

@@ -39,13 +39,14 @@ auto Formatter::create(std::shared_ptr<TitleCache> title_cache, Templates const&
 	});
 }
 
-auto Formatter::format_directory(VideoDirectory const& directory, fs::path destination_root) -> Manifest {
+auto Formatter::format_directory(VideoDirectory const& directory, fs::path const& destination_root) -> Manifest {
 	m_manifest = {};
 	m_manifest.source_root = directory.path.parent_path();
 	if (destination_root.empty()) {
-		destination_root = m_manifest.source_root;
+		m_manifest.destination_root = fs::current_path();
+	} else {
+		m_manifest.destination_root = fs::weakly_canonical(destination_root);
 	}
-	m_manifest.destination_root = fs::weakly_canonical(destination_root);
 
 	for (auto const& video_file : directory.files) {
 		format_video(video_file);
