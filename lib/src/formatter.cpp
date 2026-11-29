@@ -50,6 +50,7 @@ auto Formatter::format_directory(VideoDirectory const& directory, fs::path desti
 	for (auto const& video_file : directory.files) {
 		format_video(video_file);
 	}
+
 	return std::move(m_manifest);
 }
 

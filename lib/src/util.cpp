@@ -198,6 +198,34 @@ auto util::sanitize_for_path(std::string_view const text, char const replace) ->
 	return ret;
 }
 
+auto util::set_entry_flags(Manifest& out) -> EntryFlag {
+	auto ret = EntryFlag::None;
+
+	auto counts = std::unordered_map<fs::path, int>{};
+	for (auto& entry : out.entries) {
+		entry.flags = EntryFlag::None;
+		auto& count = counts[entry.destination];
+		++count;
+		if (count > 1) {
+			ret |= EntryFlag::Duplicate;
+		}
+	}
+
+	auto err = std::error_code{};
+	for (auto& entry : out.entries) {
+		auto const destination = out.destination_root / entry.destination;
+		if (fs::exists(destination, err)) {
+			entry.flags |= EntryFlag::Exists;
+			ret |= EntryFlag::Exists;
+		}
+		if (counts[entry.destination] > 1) {
+			entry.flags |= EntryFlag::Duplicate;
+		}
+	}
+
+	return ret;
+}
+
 auto util::to_entry_list(Manifest const& manifest) -> EntryList {
 	auto map = std::flat_map<fs::path, std::vector<RenameEntry>>{};
 	for (auto const& in : manifest.entries) {
@@ -207,6 +235,7 @@ auto util::to_entry_list(Manifest const& manifest) -> EntryList {
 		auto out = RenameEntry{
 			.source = std::move(split_paths.src_suffix),
 			.destination = std::move(split_paths.dst_suffix),
+			.flags = in.flags,
 		};
 		map[split_paths.common_ancestor].push_back(std::move(out));
 	}

@@ -10,6 +10,7 @@ struct Error {
 		Argument = 101,
 		Regex,
 		Syntax,
+		DuplicateDestination,
 		TargetExists,
 		DirectoryCreation,
 		Rename,
@@ -20,6 +21,7 @@ struct Error {
 		{Type::Argument, "InvalidArgument"},
 		{Type::Regex, "RegexError"},
 		{Type::Syntax, "SyntaxError"},
+		{Type::DuplicateDestination, "DuplicateDestination"},
 		{Type::TargetExists, "TargetExists"},
 		{Type::DirectoryCreation, "DirectoryCreationFailure"},
 		{Type::Rename, "RenameFailure"},
@@ -44,6 +46,13 @@ enum class SubtitleFlag : std::uint8_t {
 	English = 1 << 0,
 };
 [[nodiscard]] constexpr auto enable_enum_bitops(SubtitleFlag /*unused*/) { return true; }
+
+enum class EntryFlag : std::uint8_t {
+	None = 0,
+	Duplicate = 1 << 0,
+	Exists = 1 << 1,
+};
+[[nodiscard]] constexpr auto enable_enum_bitops(EntryFlag /*unused*/) { return true; }
 
 struct SeasonIndex {
 	auto operator==(SeasonIndex const&) const -> bool = default;
@@ -85,6 +94,7 @@ struct Templates {
 struct RenameEntry {
 	fs::path source{};
 	fs::path destination{};
+	EntryFlag flags{};
 };
 
 struct Manifest {

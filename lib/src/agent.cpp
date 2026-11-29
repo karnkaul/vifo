@@ -6,10 +6,45 @@ import vifo.util;
 
 namespace vifo {
 namespace {
-void print_entries(std::span<RenameEntry const> entries, int const width) {
+[[nodiscard]] auto serialize_flags(EntryFlag const flags) -> std::string {
+	if (flags == EntryFlag::None) {
+		return {};
+	}
+	auto ret = std::string{};
+	if ((flags & EntryFlag::Duplicate) == EntryFlag::Duplicate) {
+		ret.push_back('D');
+	}
+	if ((flags & EntryFlag::Exists) == EntryFlag::Exists) {
+		ret.push_back('E');
+	}
+	return ret;
+}
+
+auto print_entries(std::span<RenameEntry const> entries, int next_number) -> int {
 	for (auto const& entry : entries) {
-		std::println("{: >{}}+ {}", ' ', width, entry.destination.generic_string());
-		std::println("{: >{}}- {}", ' ', width, entry.source.generic_string());
+		std::println("{}. {}+ {}", next_number, serialize_flags(entry.flags), entry.destination.generic_string());
+		++next_number;
+		std::println("  - {}", entry.source.generic_string());
+	}
+	return next_number;
+}
+
+void print_manifest(Manifest const& manifest) {
+	auto const entry_list = util::to_entry_list(manifest);
+	auto next_number = 1;
+
+	if (!manifest.orphans.empty()) {
+		std::println("unformatted:");
+		for (auto const& path : manifest.orphans) {
+			std::println("{}. ? {}", next_number++, path.generic_string());
+		}
+		std::println("");
+	}
+
+	next_number = 1;
+	for (auto const& directory : entry_list.directories) {
+		std::println("{}/", directory.prefix.generic_string());
+		next_number = print_entries(directory.entries, next_number);
 	}
 }
 } // namespace
@@ -43,22 +78,28 @@ auto Agent::execute_rename(RenameInfo const& info) -> ExitCode {
 		return ExitCode::Success;
 	}
 
-	auto const entry_list = util::to_entry_list(manifest);
-	for (auto const& directory : entry_list.directories) {
-		std::println("{}/", directory.prefix.generic_string());
-		print_entries(directory.entries, 2);
-	}
+	auto const entry_flags = util::set_entry_flags(manifest);
 
-	for (auto const& path : manifest.orphans) {
-		std::println("? {}", path.generic_string());
+	print_manifest(manifest);
+
+	if ((entry_flags & EntryFlag::Duplicate) != EntryFlag::None) {
+		m_log.error("1 or more duplicate (D) destinations detected");
+		return to_exit_code(Error::Type::DuplicateDestination);
 	}
 
 	if (info.dry_run) {
 		return ExitCode::Success;
 	}
 
+	return rename_manifest(std::move(manifest), entry_flags);
+}
+
+auto Agent::rename_manifest(Manifest manifest, EntryFlag const entry_flags) -> ExitCode {
 	if (!manifest.orphans.empty()) {
-		m_log.warn("1 or more orphaned files detected");
+		m_log.warn("1 or more unformatted (?) files detected");
+	}
+	if ((entry_flags & EntryFlag::Exists) != EntryFlag::None) {
+		m_log.warn("1 or more existing (E) destinations detected");
 	}
 
 	if (!util::prompt_confirmation("rename?")) {

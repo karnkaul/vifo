@@ -18,9 +18,11 @@ class Agent {
 
 	[[nodiscard]] static auto create(fs::path const& config_path = {}) -> Result<Agent>;
 
-	auto execute_rename(RenameInfo const& info) -> ExitCode;
+	[[nodiscard]] auto execute_rename(RenameInfo const& info) -> ExitCode;
 
   private:
+	[[nodiscard]] auto rename_manifest(Manifest manifest, EntryFlag entry_flags) -> ExitCode;
+
 	klib::log::Typed<Agent> m_log{};
 
 	ConfigLoader m_config_loader{};
