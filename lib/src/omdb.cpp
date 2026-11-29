@@ -21,6 +21,7 @@ constexpr auto type_v = std::string_view{"type"};
 constexpr auto title_v = std::string_view{"t"};
 constexpr auto season_v = std::string_view{"Season"};
 constexpr auto episode_v = std::string_view{"Episode"};
+constexpr auto year_v = std::string_view{"y"};
 } // namespace key
 
 struct RequestBuilder {
@@ -42,18 +43,25 @@ struct RequestBuilder {
 		return add_query(key::title_v, http::escape(title));
 	}
 
-	auto add_season(int const season) -> RequestBuilder& {
-		if (season <= 0) {
+	auto add_season(std::optional<int> const season) -> RequestBuilder& {
+		if (!season) {
 			return *this;
 		}
-		return add_query(key::season_v, std::format("{}", season));
+		return add_query(key::season_v, std::format("{}", *season));
 	}
 
-	auto add_episode(int const episode) -> RequestBuilder& {
-		if (episode <= 0) {
+	auto add_episode(std::optional<int> const episode) -> RequestBuilder& {
+		if (!episode) {
 			return *this;
 		}
-		return add_query(key::episode_v, std::format("{}", episode));
+		return add_query(key::episode_v, std::format("{}", *episode));
+	}
+
+	auto add_year(std::optional<int> const year) -> RequestBuilder& {
+		if (!year) {
+			return *this;
+		}
+		return add_query(key::year_v, std::format("{}", *year));
 	}
 
 	auto build() -> http::Request { return std::move(request); }
@@ -79,8 +87,9 @@ class Service : public IService {
   private:
 	struct Query {
 		std::string_view title{};
-		int season{};
-		int episode{};
+		std::optional<int> season{};
+		std::optional<int> episode{};
+		std::optional<int> year{};
 	};
 
 	[[nodiscard]] static auto build_request(Query const& query, std::string_view type) -> kcurl::http::Request {
@@ -89,37 +98,44 @@ class Service : public IService {
 			.add_title(query.title)
 			.add_season(query.season)
 			.add_episode(query.episode)
+			.add_year(query.year)
 			.build();
 	}
 
-	[[nodiscard]] auto search_generic(std::string_view const title) const -> http::Result<dj::Json> final {
-		auto const query = Query{.title = title};
+	[[nodiscard]] auto search_generic(std::string_view const title, std::optional<int> const year) const
+		-> http::Result<dj::Json> final {
+		auto const query = Query{.title = title, .year = year};
 		return perform_search(query, {});
 	}
 
-	[[nodiscard]] auto search_movie(std::string_view const title) const -> http::Result<Movie> final {
-		auto const query = Query{.title = title};
+	[[nodiscard]] auto search_movie(std::string_view const title, std::optional<int> const year) const
+		-> http::Result<Movie> final {
+		auto const query = Query{.title = title, .year = year};
 		return perform_search(query, type_name_map.to_name(Type::Movie)).transform(&to_type<Movie>);
 	}
 
-	[[nodiscard]] auto search_episode(std::string_view const title, int const season, int const episode) const
-		-> http::Result<Episode> final {
-		auto const query = Query{.title = title, .season = season, .episode = episode};
+	[[nodiscard]] auto search_episode(std::string_view const title,
+									  int const season,
+									  int const episode,
+									  std::optional<int> const year) const -> http::Result<Episode> final {
+		auto const query = Query{.title = title, .season = season, .episode = episode, .year = year};
 		return perform_search(query, type_name_map.to_name(Type::Episode)).transform(&to_type<Episode>);
 	}
 
-	[[nodiscard]] auto search_season(std::string_view const title, int const season) const
-		-> http::Result<Season> final {
-		auto const query = Query{.title = title, .season = season};
+	[[nodiscard]] auto search_season(std::string_view const title,
+									 int const season,
+									 std::optional<int> const year) const -> http::Result<Season> final {
+		auto const query = Query{.title = title, .season = season, .year = year};
 		return perform_search(query, type_name_map.to_name(Type::Series)).transform(&to_type<Season>);
 	}
 
-	[[nodiscard]] auto search_series(std::string_view const title) const -> http::Result<Series> final {
-		auto const query = Query{.title = title};
+	[[nodiscard]] auto search_series(std::string_view const title, std::optional<int> const year) const
+		-> http::Result<Series> final {
+		auto const query = Query{.title = title, .year = year};
 		return perform_search(query, type_name_map.to_name(Type::Series)).transform(&to_type<Series>);
 	}
 
-	[[nodiscard]] auto create_secret() const -> kcurl::http::Query {
+	[[nodiscard]] auto create_secret() const -> http::Query {
 		return http::Query{
 			.key = std::string{key::apikey_v},
 			.value = m_api_token,
