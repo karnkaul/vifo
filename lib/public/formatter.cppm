@@ -1,0 +1,48 @@
+export module vifo.formatter;
+
+export import vifo.video;
+export import vifo.title_cache;
+export import vifo.environment;
+
+export namespace vifo {
+class Formatter {
+  public:
+	static constexpr std::string_view subtitles_directory_v{"subs"};
+
+	[[nodiscard]] static auto create(std::shared_ptr<TitleCache> title_cache, Templates const& templates)
+		-> Result<Formatter>;
+
+	[[nodiscard]] auto format_directory(VideoDirectory const& directory, fs::path const& destination_root = {})
+		-> Manifest;
+
+	std::string_view subtitles_directory{subtitles_directory_v};
+
+  private:
+	enum class VideoType : std::int8_t { Movie, Episode };
+
+	[[nodiscard]] auto get_omdb_title(VideoFile const& source, bool add_orphaned = true) -> std::optional<TitleInfo>;
+
+	[[nodiscard]] auto interpolate_video(bool has_episode_title) const -> std::string;
+	void set_destination_prefix();
+
+	void format_video(VideoFile const& video_file);
+
+	void push_entry(fs::path const& source, fs::path const& destination_suffix);
+	void push_subtitles(fs::path const& video_destination, std::span<VideoFile::Subtitle const> subtitles);
+	void push_video(VideoFile const& source, std::string_view interpolated);
+
+	void push_orphan(fs::path path);
+
+	std::shared_ptr<TitleCache> m_title_cache;
+	Interpolator m_interpolator;
+
+	Environment m_environment{};
+
+	fs::path m_source_root{};
+	fs::path m_destination_root{};
+	fs::path m_destination_prefix{};
+	Manifest m_manifest{};
+
+	VideoType m_video_type{};
+};
+} // namespace vifo

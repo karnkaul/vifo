@@ -5,18 +5,16 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
   clap::clap
 )
 
-target_include_directories(${PROJECT_NAME} PRIVATE
-  src
+file(GLOB_RECURSE modules LIST_DIRECTORIES false "src/*.cppm")
+file(GLOB_RECURSE sources LIST_DIRECTORIES false "src/*.cpp")
+
+target_sources(${PROJECT_NAME} PRIVATE FILE_SET CXX_MODULES FILES
+  ${modules}
 )
 
-file(GLOB_RECURSE sources LIST_DIRECTORIES false "src/*.[hc]pp")
 target_sources(${PROJECT_NAME} PRIVATE
   ${sources}
 )
-
-if (NOT WIN32)
-  target_precompile_headers(${PROJECT_NAME} REUSE_FROM ${package_name}-lib)
-endif()
 
 message(STATUS "[${package_name}] setting up install")
 include(GNUInstallDirs)

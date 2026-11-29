@@ -1,96 +1,73 @@
-#include "vifo/expression.hpp"
-#include "detail/common.hpp"
-#include "klib/lerp_expr/scanner.hpp"
-#include "vifo/util/util.hpp"
+module vifo.expression;
 
 namespace vifo {
-namespace expression {
-namespace {
-class Parser {
-  public:
-	[[nodiscard]] auto parse(std::string_view const input) -> Result<Expression> {
-		m_input = input;
-
-		auto ret = Expression{};
-
-		auto const per_token = [&](Token const& token) {
-			switch (token.type) {
-			case Token::Type::String: {
-				ret.atoms.push_back(Atom{
-					.value = Substring{.text = std::string{token.lexeme}},
-					.token = token,
-				});
-				break;
-			}
-			case Token::Type::Identifier: {
-				auto identifier = create_identifier(token);
-				if (!identifier) {
-					m_error = std::move(identifier.error());
-					throw StopParsing{};
-				}
-				ret.atoms.push_back(Atom{
-					.value = std::move(*identifier),
-					.token = token,
-				});
-				break;
-			}
-			default: break;
-			}
-		};
-
-		try {
-			klib::lerp_expr::tokenize(m_input, per_token);
-		} catch (StopParsing) { return std::unexpected{std::move(m_error)}; }
-
-		return ret;
+auto Expression::create(std::string_view const text) -> Result<Expression> {
+	if (text.empty()) {
+		return to_error(Error::Type::Syntax, "Expression text is empty");
 	}
 
-  private:
-	struct StopParsing {};
-
-	[[nodiscard]] auto syntax_error(Token const token, std::string_view const msg) const -> std::unexpected<Error> {
-		return detail::to_error(Error::Type::Syntax, token, m_input, msg);
-	}
-
-	[[nodiscard]] auto create_identifier(Token const token) const -> Result<Identifier> {
-		auto name = token.lexeme;
-		auto length = 0uz;
-		if (auto const i = name.find(':'); i != std::string_view::npos) {
-			if (i == 0) { return syntax_error(token, "missing Identifier name"); }
-			if (i + 1 == name.size()) { return syntax_error(token, "missing length"); }
-
-			name = token.lexeme.substr(0, i);
-			auto const length_str = token.lexeme.substr(i + 1);
-			auto const i_length = util::to_int(length_str, -1);
-			if (i_length < 0) { return syntax_error(token, std::format("invalid length: {}", length_str)); }
-
-			length = static_cast<std::size_t>(i_length);
+	auto ret = Expression{};
+	auto error_message = std::string{};
+	auto const per_token = [&](klib::lerp_expr::Token const& token) {
+		if (!error_message.empty()) {
+			return;
 		}
 
-		return Identifier{.name = std::string{name}, .length = length};
+		switch (token.type) {
+		case klib::lerp_expr::Token::Type::String: ret.m_atoms.emplace_back(std::string{token.lexeme}); break;
+		case klib::lerp_expr::Token::Type::Identifier: {
+			auto const identifier = identifier_name_map.to_enum(token.lexeme);
+			if (!identifier) {
+				error_message = std::format("Unrecognized identifier: '{}'", token.lexeme);
+				klib::lerp_expr::Token::Highlight{}.format_to(error_message, token, text);
+				return;
+			}
+
+			ret.m_atoms.emplace_back(*identifier);
+			break;
+		}
+		}
+	};
+
+	klib::lerp_expr::tokenize(text, per_token);
+	if (!error_message.empty()) {
+		return to_error(Error::Type::Syntax, error_message);
 	}
 
-	std::string_view m_input;
-
-	Error m_error{};
-};
-} // namespace
-
-auto Substring::consume_front(std::string_view& out_input) const -> bool {
-	if (!out_input.starts_with(text)) { return false; }
-	out_input.remove_prefix(text.size());
-	return true;
+	return ret;
 }
 
-auto Substring::consume_back(std::string_view& out_input) const -> bool {
-	if (!out_input.ends_with(text)) { return false; }
-	out_input.remove_suffix(text.size());
-	return true;
+auto MovieExpression::create(MovieTemplate const& movie_template) -> Result<MovieExpression> {
+	auto ret = MovieExpression{};
+	return Expression::create(movie_template.video)
+		.and_then([&](Expression expression) {
+			ret.m_video = std::move(expression);
+			return Expression::create(movie_template.directory);
+		})
+		.transform([&](Expression expression) {
+			ret.m_directory = std::move(expression);
+			return std::move(ret);
+		});
 }
-} // namespace expression
 
-auto expression::parse(std::string_view input) -> Result<Expression> {
-	auto parser = Parser{};
-	return parser.parse(input);
+auto SeriesExpression::create(SeriesTemplate const& series_template) -> Result<SeriesExpression> {
+	auto ret = SeriesExpression{};
+	return Expression::create(series_template.titled_video)
+		.and_then([&](Expression expression) {
+			ret.m_titled_video = std::move(expression);
+			return Expression::create(series_template.untitled_video);
+		})
+		.and_then([&](Expression expression) {
+			ret.m_untitled_video = std::move(expression);
+			return Expression::create(series_template.season_directory);
+		})
+		.and_then([&](Expression expression) {
+			ret.m_season_directory = std::move(expression);
+			return Expression::create(series_template.series_directory);
+		})
+		.transform([&](Expression expression) {
+			ret.m_series_directory = std::move(expression);
+			return std::move(ret);
+		});
 }
 } // namespace vifo

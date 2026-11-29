@@ -1,0 +1,10 @@
+function(add_tool NAME SOURCE)
+  add_executable(${NAME})
+  target_link_libraries(${NAME} PRIVATE
+    clap::clap
+    vifo::vifo-lib
+  )
+  target_sources(${NAME} PRIVATE ${SOURCE})
+endfunction()
+
+add_tool(mirror-tree mirror_tree.cpp)
