@@ -11,7 +11,7 @@ namespace {
 }
 
 [[nodiscard]] auto run(int const argc, char const* const* argv) -> ExitCode {
-	auto source_path = std::string_view{};
+	auto source_paths = std::vector<std::string_view>{};
 	auto target_directory = std::string_view{};
 	auto config_path = std::string_view{};
 	auto dry_run = bool{};
@@ -21,7 +21,7 @@ namespace {
 				clap::named_option(config_path, "c,config"),
 				clap::named_flag(dry_run, "d,dry-run"),
 				clap::named_option(target_directory, "t,target-dir", "Target directory"),
-				clap::positional_required(source_path, "PATH", "MediaInfo source text"),
+				clap::positional_list(source_paths, "PATH", "Source path(s)"),
 			},
 		.program =
 			{
@@ -34,18 +34,26 @@ namespace {
 		return static_cast<ExitCode>(parse_result.return_code());
 	}
 
+	if (source_paths.empty()) {
+		std::println(std::cerr, "vifo: at least one source PATH is required");
+		return to_exit_code(Error::Type::Argument);
+	}
+
 	auto agent = Agent::create(config_path);
 	if (!agent) {
 		return handle_error(agent.error());
 	}
 
-	auto const rename_info = Agent::RenameInfo{
-		.source_path = source_path,
-		.target_directory = target_directory,
-		.dry_run = dry_run,
-	};
+	agent->target_directory = target_directory;
+	agent->dry_run = dry_run;
 
-	return agent->execute_rename(rename_info);
+	auto agent_paths = std::vector<fs::path>{};
+	agent_paths.reserve(source_paths.size());
+	for (auto const source_path : source_paths) {
+		agent_paths.emplace_back(source_path);
+	}
+
+	return agent->rename_sources(agent_paths);
 }
 } // namespace
 } // namespace vifo::cli

@@ -9,18 +9,18 @@ import klib.log;
 export namespace vifo {
 class Agent {
   public:
-	struct RenameInfo {
-		fs::path source_path;
-
-		fs::path target_directory{};
-		bool dry_run{};
-	};
-
 	[[nodiscard]] static auto create(fs::path const& config_path = {}) -> Result<Agent>;
 
-	[[nodiscard]] auto execute_rename(RenameInfo const& info) -> ExitCode;
+	[[nodiscard]] auto rename_sources(std::span<fs::path const> source_paths) -> ExitCode;
+	[[nodiscard]] auto rename_source(fs::path const& source_path) -> ExitCode {
+		return rename_sources({&source_path, 1});
+	}
+
+	fs::path target_directory{};
+	bool dry_run{};
 
   private:
+	[[nodiscard]] auto rename_directories(std::span<VideoDirectory const> directories) -> ExitCode;
 	[[nodiscard]] auto rename_manifest(Manifest manifest, EntryFlag entry_flags) -> ExitCode;
 
 	klib::log::Typed<Agent> m_log{};

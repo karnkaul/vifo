@@ -47,6 +47,17 @@ void print_manifest(Manifest const& manifest) {
 		next_number = print_entries(directory.entries, next_number);
 	}
 }
+
+void merge_manifest_to(Manifest& destination, Manifest source) {
+	if (destination.source_root.empty()) {
+		destination.source_root = std::move(source.source_root);
+	}
+	if (destination.destination_root.empty()) {
+		destination.destination_root = std::move(source.destination_root);
+	}
+	destination.entries.append_range(std::move(source.entries));
+	destination.orphans.append_range(std::move(source.orphans));
+}
 } // namespace
 
 auto Agent::create(fs::path const& config_path) -> Result<Agent> {
@@ -65,20 +76,47 @@ auto Agent::create(fs::path const& config_path) -> Result<Agent> {
 		});
 }
 
-auto Agent::execute_rename(RenameInfo const& info) -> ExitCode {
-	auto const video_directory = VideoDirectory::from_path(info.source_path);
-	if (video_directory.files.empty()) {
-		m_log.warn("No video files found in: '{}'", info.source_path.generic_string());
+auto Agent::rename_sources(std::span<fs::path const> source_paths) -> ExitCode {
+	if (source_paths.empty()) {
+		m_log.warn("No source paths provided");
 		return to_exit_code(Error::Type::Argument);
 	}
 
-	auto manifest = m_formatter.format_directory(video_directory, info.target_directory);
+	auto directories = std::vector<VideoDirectory>{};
+	for (auto const& source_path : source_paths) {
+		auto directory = VideoDirectory::from_path(source_path);
+		if (directory.files.empty()) {
+			m_log.warn("No video files found in: '{}'", source_path.generic_string());
+			continue;
+		}
+
+		directories.push_back(std::move(directory));
+	}
+
+	if (directories.empty()) {
+		return to_exit_code(Error::Type::Argument);
+	}
+
+	return rename_directories(directories);
+}
+
+auto Agent::rename_directories(std::span<VideoDirectory const> directories) -> ExitCode {
+	auto manifest = Manifest{};
+
+	for (auto const& video_directory : directories) {
+		auto directory_manifest = m_formatter.format_directory(video_directory, target_directory);
+		merge_manifest_to(manifest, std::move(directory_manifest));
+	}
+
 	if (manifest.entries.empty()) {
 		m_log.info("Nothing to format");
 		return ExitCode::Success;
 	}
 
 	auto const entry_flags = util::set_entry_flags(manifest);
+	std::ranges::sort(manifest.entries, [](RenameEntry const& a, RenameEntry const& b) {
+		return a.destination < b.destination;
+	});
 
 	print_manifest(manifest);
 
@@ -87,7 +125,7 @@ auto Agent::execute_rename(RenameInfo const& info) -> ExitCode {
 		return to_exit_code(Error::Type::DuplicateDestination);
 	}
 
-	if (info.dry_run) {
+	if (dry_run) {
 		return ExitCode::Success;
 	}
 
