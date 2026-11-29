@@ -13,6 +13,17 @@ namespace {
 	ret += source.extension().string();
 	return ret;
 }
+
+void fixup_episode_title(TitleInfo& omdb, TitleInfo const& inferred) {
+	static constexpr std::string_view generic_v{"Episode #"};
+	if (inferred.episode_title.empty() || inferred.episode_title.starts_with(generic_v)) {
+		return;
+	}
+	if (!omdb.episode_title.empty() && !omdb.episode_title.starts_with(generic_v)) {
+		return;
+	}
+	omdb.episode_title = inferred.episode_title;
+}
 } // namespace
 
 auto Formatter::create(std::shared_ptr<TitleCache> title_cache, Templates const& templates) -> Result<Formatter> {
@@ -34,7 +45,7 @@ auto Formatter::format_directory(VideoDirectory const& directory, fs::path desti
 	if (destination_root.empty()) {
 		destination_root = m_manifest.source_root;
 	}
-	m_manifest.destination_root = std::move(destination_root);
+	m_manifest.destination_root = fs::weakly_canonical(destination_root);
 
 	for (auto const& video_file : directory.files) {
 		format_video(video_file);
@@ -91,6 +102,7 @@ void Formatter::format_video(VideoFile const& video_file) {
 		return;
 	}
 
+	fixup_episode_title(*omdb_title, video_file.title);
 	auto const has_episode_title = !omdb_title->episode_title.empty();
 	m_environment.set_title(std::move(*omdb_title));
 
