@@ -30,14 +30,14 @@ auto Agent::create(fs::path const& config_path) -> Result<Agent> {
 		});
 }
 
-auto Agent::execute(ExecuteParams const& params) -> ExitCode {
-	auto const video_directory = VideoDirectory::from_path(params.source_path);
+auto Agent::execute_rename(RenameInfo const& info) -> ExitCode {
+	auto const video_directory = VideoDirectory::from_path(info.source_path);
 	if (video_directory.files.empty()) {
-		m_log.warn("No video files found in: '{}'", params.source_path.generic_string());
+		m_log.warn("No video files found in: '{}'", info.source_path.generic_string());
 		return to_exit_code(Error::Type::Argument);
 	}
 
-	auto manifest = m_formatter.format_directory(video_directory, params.target_directory);
+	auto manifest = m_formatter.format_directory(video_directory, info.target_directory);
 	if (manifest.entries.empty()) {
 		m_log.info("Nothing to format");
 		return ExitCode::Success;
@@ -53,7 +53,7 @@ auto Agent::execute(ExecuteParams const& params) -> ExitCode {
 		std::println("? {}", path.generic_string());
 	}
 
-	if (params.dry_run) {
+	if (info.dry_run) {
 		return ExitCode::Success;
 	}
 

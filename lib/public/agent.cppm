@@ -9,7 +9,7 @@ import klib.log;
 export namespace vifo {
 class Agent {
   public:
-	struct ExecuteParams {
+	struct RenameInfo {
 		fs::path source_path;
 
 		fs::path target_directory{};
@@ -18,7 +18,7 @@ class Agent {
 
 	[[nodiscard]] static auto create(fs::path const& config_path = {}) -> Result<Agent>;
 
-	auto execute(ExecuteParams const& params) -> ExitCode;
+	auto execute_rename(RenameInfo const& info) -> ExitCode;
 
   private:
 	klib::log::Typed<Agent> m_log{};

@@ -40,6 +40,14 @@ auto Renamer::perform_renames(Manifest manifest) const -> Report {
 
 		ret.exit_code = prioritize(ret.exit_code, result);
 	}
+
+	if (!ret.success.empty()) {
+		m_log.info("{} file(s) renamed successfully", ret.success.size());
+	}
+	if (!ret.failure.empty()) {
+		m_log.warn("{} file(s) failed to be renamed", ret.failure.size());
+	}
+
 	return ret;
 }
 

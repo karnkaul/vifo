@@ -39,13 +39,13 @@ namespace {
 		return handle_error(agent.error());
 	}
 
-	auto const params = Agent::ExecuteParams{
+	auto const rename_info = Agent::RenameInfo{
 		.source_path = source_path,
 		.target_directory = target_directory,
 		.dry_run = dry_run,
 	};
 
-	return agent->execute(params);
+	return agent->execute_rename(rename_info);
 }
 } // namespace
 } // namespace vifo::cli
