@@ -201,7 +201,9 @@ auto util::sanitize_for_path(std::string_view const text, char const replace) ->
 auto util::to_entry_list(Manifest const& manifest) -> EntryList {
 	auto map = std::flat_map<fs::path, std::vector<RenameEntry>>{};
 	for (auto const& in : manifest.entries) {
-		auto split_paths = split_common_ancestor(in.source, in.destination);
+		auto const source = manifest.source_root / in.source;
+		auto const destination = manifest.destination_root / in.destination;
+		auto split_paths = split_common_ancestor(source, destination);
 		auto out = RenameEntry{
 			.source = std::move(split_paths.src_suffix),
 			.destination = std::move(split_paths.dst_suffix),
@@ -211,11 +213,6 @@ auto util::to_entry_list(Manifest const& manifest) -> EntryList {
 
 	auto ret = EntryList{};
 	for (auto [prefix, entries] : map) {
-		if (prefix.empty()) {
-			ret.entries = std::move(entries);
-			continue;
-		}
-
 		auto directory = EntryList::Directory{.prefix = prefix, .entries = std::move(entries)};
 		ret.directories.push_back(std::move(directory));
 	}

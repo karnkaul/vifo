@@ -28,9 +28,14 @@ auto Formatter::create(std::shared_ptr<TitleCache> title_cache, Templates const&
 	});
 }
 
-auto Formatter::format_directory(VideoDirectory const& directory) -> Manifest {
+auto Formatter::format_directory(VideoDirectory const& directory, fs::path destination_root) -> Manifest {
 	m_manifest = {};
-	m_manifest.root_directory = directory.path.parent_path();
+	m_manifest.source_root = directory.path.parent_path();
+	if (destination_root.empty()) {
+		destination_root = m_manifest.source_root;
+	}
+	m_manifest.destination_root = std::move(destination_root);
+
 	for (auto const& video_file : directory.files) {
 		format_video(video_file);
 	}
@@ -68,11 +73,7 @@ void Formatter::set_destination_prefix() {
 		return;
 	}
 
-	if (scope == Scope::Series) {
-		m_destination_prefix = util::sanitize_for_path(m_interpolator.interpolate_series_directory(m_environment));
-	} else {
-		m_destination_prefix.clear();
-	}
+	m_destination_prefix = util::sanitize_for_path(m_interpolator.interpolate_series_directory(m_environment));
 
 	auto const season_filename = util::sanitize_for_path(m_interpolator.interpolate_season_directory(m_environment));
 	m_destination_prefix /= season_filename;
@@ -100,11 +101,12 @@ void Formatter::format_video(VideoFile const& video_file) {
 
 void Formatter::push_entry(fs::path const& source, fs::path const& destination_suffix) {
 	auto entry = RenameEntry{
-		.source = fs::relative(source, m_manifest.root_directory),
+		.source = fs::relative(source, m_manifest.source_root),
 		.destination = m_destination_prefix / destination_suffix,
 	};
 
-	if (entry.source == entry.destination) {
+	if (fs::weakly_canonical(m_manifest.source_root / entry.source) ==
+		fs::weakly_canonical(m_manifest.destination_root / entry.destination)) {
 		return;
 	}
 

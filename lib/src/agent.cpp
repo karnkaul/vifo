@@ -30,33 +30,30 @@ auto Agent::create(fs::path const& config_path) -> Result<Agent> {
 		});
 }
 
-auto Agent::execute(fs::path const& path, bool const dry_run) -> ExitCode {
-	auto const video_directory = VideoDirectory::from_path(path);
+auto Agent::execute(ExecuteParams const& params) -> ExitCode {
+	auto const video_directory = VideoDirectory::from_path(params.source_path);
 	if (video_directory.files.empty()) {
-		m_log.warn("No video files found in: '{}'", path.generic_string());
+		m_log.warn("No video files found in: '{}'", params.source_path.generic_string());
 		return to_exit_code(Error::Type::Argument);
 	}
 
-	auto manifest = m_formatter.format_directory(video_directory);
+	auto manifest = m_formatter.format_directory(video_directory, params.target_directory);
 	if (manifest.entries.empty()) {
 		m_log.info("Nothing to format");
 		return ExitCode::Success;
 	}
 
-	std::println("{}/:", manifest.root_directory.generic_string());
-
 	auto const entry_list = util::to_entry_list(manifest);
-	print_entries(entry_list.entries, 2);
 	for (auto const& directory : entry_list.directories) {
-		std::println("  {}/", directory.prefix.generic_string());
-		print_entries(directory.entries, 4);
+		std::println("{}/", directory.prefix.generic_string());
+		print_entries(directory.entries, 2);
 	}
 
 	for (auto const& path : manifest.orphans) {
 		std::println("? {}", path.generic_string());
 	}
 
-	if (dry_run) {
+	if (params.dry_run) {
 		return ExitCode::Success;
 	}
 

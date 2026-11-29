@@ -7,17 +7,14 @@ export import vifo.environment;
 export namespace vifo {
 class Formatter {
   public:
-	using Scope = FormatScope;
-
 	static constexpr std::string_view subtitles_directory_v{"subs"};
 
 	[[nodiscard]] static auto create(std::shared_ptr<TitleCache> title_cache, Templates const& templates)
 		-> Result<Formatter>;
 
-	[[nodiscard]] auto format_directory(VideoDirectory const& directory) -> Manifest;
+	[[nodiscard]] auto format_directory(VideoDirectory const& directory, fs::path destination_root = {}) -> Manifest;
 
 	std::string_view subtitles_directory{subtitles_directory_v};
-	Scope scope{Scope::Series};
 
   private:
 	enum class VideoType : std::int8_t { Movie, Episode };

@@ -11,17 +11,17 @@ namespace {
 }
 
 [[nodiscard]] auto run(int const argc, char const* const* argv) -> ExitCode {
-	auto path = std::string_view{};
+	auto source_path = std::string_view{};
+	auto target_directory = std::string_view{};
 	auto config_path = std::string_view{};
-	auto season_scope = bool{};
 	auto dry_run = bool{};
 	auto spec = clap::spec::Parameters{
 		.parameters =
 			{
 				clap::named_option(config_path, "c,config"),
-				clap::named_flag(season_scope, "s,season"),
 				clap::named_flag(dry_run, "d,dry-run"),
-				clap::positional_required(path, "PATH", "MediaInfo source text"),
+				clap::named_option(target_directory, "t,target-dir", "Target directory"),
+				clap::positional_required(source_path, "PATH", "MediaInfo source text"),
 			},
 		.program =
 			{
@@ -39,11 +39,13 @@ namespace {
 		return handle_error(agent.error());
 	}
 
-	if (season_scope) {
-		agent->set_format_scope(FormatScope::Season);
-	}
+	auto const params = Agent::ExecuteParams{
+		.source_path = source_path,
+		.target_directory = target_directory,
+		.dry_run = dry_run,
+	};
 
-	return agent->execute(path, dry_run);
+	return agent->execute(params);
 }
 } // namespace
 } // namespace vifo::cli

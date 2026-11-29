@@ -9,12 +9,16 @@ import klib.log;
 export namespace vifo {
 class Agent {
   public:
+	struct ExecuteParams {
+		fs::path source_path;
+
+		fs::path target_directory{};
+		bool dry_run{};
+	};
+
 	[[nodiscard]] static auto create(fs::path const& config_path = {}) -> Result<Agent>;
 
-	[[nodiscard]] auto get_format_scope() const -> FormatScope { return m_formatter.scope; }
-	void set_format_scope(FormatScope const& scope) { m_formatter.scope = scope; }
-
-	auto execute(fs::path const& path, bool dry_run) -> ExitCode;
+	auto execute(ExecuteParams const& params) -> ExitCode;
 
   private:
 	klib::log::Typed<Agent> m_log{};

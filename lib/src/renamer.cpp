@@ -29,8 +29,8 @@ auto Renamer::perform_renames(Manifest manifest) const -> Report {
 			continue;
 		}
 
-		auto const source = manifest.root_directory / entry.source;
-		auto const destination = manifest.root_directory / entry.destination;
+		auto const source = manifest.source_root / entry.source;
+		auto const destination = manifest.destination_root / entry.destination;
 		auto const result = perform_rename(source, destination);
 		if (result == ExitCode::Success) {
 			ret.success.push_back(std::move(entry));

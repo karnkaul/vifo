@@ -45,8 +45,6 @@ enum class SubtitleFlag : std::uint8_t {
 };
 [[nodiscard]] constexpr auto enable_enum_bitops(SubtitleFlag /*unused*/) { return true; }
 
-enum class FormatScope : std::int8_t { Series, Season };
-
 struct SeasonIndex {
 	auto operator==(SeasonIndex const&) const -> bool = default;
 
@@ -90,7 +88,8 @@ struct RenameEntry {
 };
 
 struct Manifest {
-	fs::path root_directory{};
+	fs::path source_root{};
+	fs::path destination_root{};
 	std::vector<RenameEntry> entries{};
 	std::vector<fs::path> orphans{};
 };
@@ -107,7 +106,6 @@ struct EntryList {
 		std::vector<RenameEntry> entries{};
 	};
 
-	std::vector<RenameEntry> entries{};
 	std::vector<Directory> directories{};
 };
 } // namespace vifo
