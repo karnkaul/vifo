@@ -21,7 +21,7 @@ class Agent {
 
   private:
 	[[nodiscard]] auto rename_directories(std::span<VideoDirectory const> directories) -> ExitCode;
-	[[nodiscard]] auto rename_manifest(Manifest manifest, EntryFlag entry_flags) -> ExitCode;
+	[[nodiscard]] auto rename_manifest(Manifest const& manifest, EntryFlag entry_flags) -> ExitCode;
 
 	klib::log::Typed<Agent> m_log{};
 

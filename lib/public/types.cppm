@@ -98,8 +98,6 @@ struct RenameEntry {
 };
 
 struct Manifest {
-	fs::path source_root{};
-	fs::path destination_root{};
 	std::vector<RenameEntry> entries{};
 	std::vector<fs::path> orphans{};
 };

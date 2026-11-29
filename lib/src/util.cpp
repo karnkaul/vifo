@@ -198,11 +198,11 @@ auto util::sanitize_for_path(std::string_view const text, char const replace) ->
 	return ret;
 }
 
-auto util::set_entry_flags(Manifest& out) -> EntryFlag {
+auto util::set_entry_flags(std::span<RenameEntry> out) -> EntryFlag {
 	auto ret = EntryFlag::None;
 
 	auto counts = std::unordered_map<fs::path, int>{};
-	for (auto& entry : out.entries) {
+	for (auto& entry : out) {
 		entry.flags = EntryFlag::None;
 		auto& count = counts[entry.destination];
 		++count;
@@ -212,9 +212,8 @@ auto util::set_entry_flags(Manifest& out) -> EntryFlag {
 	}
 
 	auto err = std::error_code{};
-	for (auto& entry : out.entries) {
-		auto const destination = out.destination_root / entry.destination;
-		if (fs::exists(destination, err)) {
+	for (auto& entry : out) {
+		if (fs::exists(entry.destination, err)) {
 			entry.flags |= EntryFlag::Exists;
 			ret |= EntryFlag::Exists;
 		}
@@ -226,12 +225,10 @@ auto util::set_entry_flags(Manifest& out) -> EntryFlag {
 	return ret;
 }
 
-auto util::to_entry_list(Manifest const& manifest) -> EntryList {
+auto util::to_entry_list(std::span<RenameEntry const> entries) -> EntryList {
 	auto map = std::flat_map<fs::path, std::vector<RenameEntry>>{};
-	for (auto const& in : manifest.entries) {
-		auto const source = manifest.source_root / in.source;
-		auto const destination = manifest.destination_root / in.destination;
-		auto split_paths = split_common_ancestor(source, destination);
+	for (auto const& in : entries) {
+		auto split_paths = split_common_ancestor(in.source, in.destination);
 		auto out = RenameEntry{
 			.source = std::move(split_paths.src_suffix),
 			.destination = std::move(split_paths.dst_suffix),

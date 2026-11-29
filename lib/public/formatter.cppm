@@ -36,9 +36,11 @@ class Formatter {
 	std::shared_ptr<TitleCache> m_title_cache;
 	Interpolator m_interpolator;
 
-	fs::path m_destination_prefix{};
 	Environment m_environment{};
 
+	fs::path m_source_root{};
+	fs::path m_destination_root{};
+	fs::path m_destination_prefix{};
 	Manifest m_manifest{};
 
 	VideoType m_video_type{};

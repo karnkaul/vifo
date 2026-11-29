@@ -30,7 +30,7 @@ auto print_entries(std::span<RenameEntry const> entries, int next_number) -> int
 }
 
 void print_manifest(Manifest const& manifest) {
-	auto const entry_list = util::to_entry_list(manifest);
+	auto const entry_list = util::to_entry_list(manifest.entries);
 	auto next_number = 1;
 
 	if (!manifest.orphans.empty()) {
@@ -46,17 +46,6 @@ void print_manifest(Manifest const& manifest) {
 		std::println("{}", directory.prefix.generic_string());
 		next_number = print_entries(directory.entries, next_number);
 	}
-}
-
-void merge_manifest_to(Manifest& destination, Manifest source) {
-	if (destination.source_root.empty()) {
-		destination.source_root = std::move(source.source_root);
-	}
-	if (destination.destination_root.empty()) {
-		destination.destination_root = std::move(source.destination_root);
-	}
-	destination.entries.append_range(std::move(source.entries));
-	destination.orphans.append_range(std::move(source.orphans));
 }
 } // namespace
 
@@ -102,10 +91,10 @@ auto Agent::rename_sources(std::span<fs::path const> source_paths) -> ExitCode {
 
 auto Agent::rename_directories(std::span<VideoDirectory const> directories) -> ExitCode {
 	auto manifest = Manifest{};
-
 	for (auto const& video_directory : directories) {
 		auto directory_manifest = m_formatter.format_directory(video_directory, target_directory);
-		merge_manifest_to(manifest, std::move(directory_manifest));
+		manifest.entries.append_range(std::move(directory_manifest.entries));
+		manifest.orphans.append_range(std::move(directory_manifest.orphans));
 	}
 
 	if (manifest.entries.empty()) {
@@ -113,7 +102,7 @@ auto Agent::rename_directories(std::span<VideoDirectory const> directories) -> E
 		return ExitCode::Success;
 	}
 
-	auto const entry_flags = util::set_entry_flags(manifest);
+	auto const entry_flags = util::set_entry_flags(manifest.entries);
 	std::ranges::sort(manifest.entries, [](RenameEntry const& a, RenameEntry const& b) {
 		return a.destination < b.destination;
 	});
@@ -129,10 +118,10 @@ auto Agent::rename_directories(std::span<VideoDirectory const> directories) -> E
 		return ExitCode::Success;
 	}
 
-	return rename_manifest(std::move(manifest), entry_flags);
+	return rename_manifest(manifest, entry_flags);
 }
 
-auto Agent::rename_manifest(Manifest manifest, EntryFlag const entry_flags) -> ExitCode {
+auto Agent::rename_manifest(Manifest const& manifest, EntryFlag const entry_flags) -> ExitCode {
 	if (!manifest.orphans.empty()) {
 		m_log.warn("1 or more unformatted (?) files detected");
 	}
@@ -145,7 +134,7 @@ auto Agent::rename_manifest(Manifest manifest, EntryFlag const entry_flags) -> E
 	}
 
 	auto renamer = Renamer{};
-	auto const report = renamer.perform_renames(std::move(manifest));
+	auto const report = renamer.perform_renames(manifest.entries);
 
 	return report.exit_code;
 }
