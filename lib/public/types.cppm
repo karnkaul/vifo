@@ -91,6 +91,15 @@ struct Templates {
 	SeriesTemplate series{};
 };
 
+struct TitleInfo {
+	[[nodiscard]] auto is_episode() const -> bool { return episode_index.has_value(); }
+
+	std::string title{};
+	std::string episode_title{};
+	std::optional<EpisodeIndex> episode_index{};
+	std::optional<int> year{};
+};
+
 struct RenameEntry {
 	fs::path source{};
 	fs::path destination{};

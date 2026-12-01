@@ -1,7 +1,7 @@
 export module vifo.environment;
 
 export import vifo.expression;
-export import vifo.title_info;
+export import vifo.types;
 
 export namespace vifo {
 class Environment {

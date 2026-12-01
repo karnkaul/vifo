@@ -3,38 +3,6 @@ export module vifo.util;
 export import vifo.types;
 
 export namespace vifo::util {
-class RegexMatcher {
-  public:
-	[[nodiscard]] static auto create(std::string_view pattern) -> Result<RegexMatcher>;
-
-	auto set_pattern(std::string_view pattern) -> Result<void>;
-
-	auto get_matches_to(std::vector<std::string>& out, std::string_view text) const -> bool;
-	[[nodiscard]] auto get_matches(std::string_view text) const -> std::vector<std::string>;
-	[[nodiscard]] auto get_match(std::string_view text) const -> std::string;
-
-  private:
-	[[nodiscard]] auto get_cmatch(std::string_view text) const -> std::cmatch;
-
-	std::regex m_regex{};
-};
-
-class Matcher {
-  public:
-	explicit Matcher() noexcept(false);
-
-	[[nodiscard]] auto match_episode_index(std::string_view text, EpisodeIndex& out_index) const -> bool;
-	[[nodiscard]] auto match_year(std::string_view text, int& out_year) const -> bool;
-	[[nodiscard]] auto match_resolution(std::string_view text, std::string& out_resolution) const -> bool;
-
-  private:
-	util::RegexMatcher m_episode_id;
-	util::RegexMatcher m_year;
-	util::RegexMatcher m_resolution;
-
-	mutable std::vector<std::string> m_matches{};
-};
-
 [[nodiscard]] constexpr auto to_lower(char c) {
 	if (c >= 'A' && c <= 'Z') {
 		c += static_cast<char>('a' - 'A');
@@ -74,6 +42,9 @@ constexpr auto subtitle_extensions_v = std::array{".srt"};
 constexpr auto is_subtitle_file(std::string_view const extension) {
 	return std::ranges::find(subtitle_extensions_v, extension) != subtitle_extensions_v.end();
 }
+
+[[nodiscard]] auto parse_title_info(fs::path const& path) -> TitleInfo;
+[[nodiscard]] auto to_table(TitleInfo const& title_info) -> std::string;
 
 [[nodiscard]] auto sanitize_for_path(std::string_view text, char replace = '\0') -> std::string;
 

@@ -5,14 +5,6 @@ import klib.cli;
 namespace vifo {
 namespace util {
 namespace {
-[[nodiscard]] auto create_regex_matcher(std::string_view const pattern) -> RegexMatcher {
-	auto matcher = util::RegexMatcher::create(pattern);
-	if (!matcher) {
-		throw std::runtime_error{matcher.error().message};
-	}
-	return std::move(*matcher);
-}
-
 struct SplitPaths {
 	fs::path common_ancestor;
 	fs::path src_suffix;
@@ -48,101 +40,6 @@ struct SplitPaths {
 	};
 }
 } // namespace
-
-auto RegexMatcher::create(std::string_view const pattern) -> Result<RegexMatcher> {
-	auto ret = RegexMatcher{};
-	return ret.set_pattern(pattern).transform([&] {
-		return std::move(ret);
-	});
-}
-
-auto RegexMatcher::set_pattern(std::string_view const pattern) -> Result<void> {
-	try {
-		m_regex = std::regex{pattern.data(), pattern.size()};
-	} catch (std::regex_error const& e) {
-		return to_error(Error::Type::Regex, e.what());
-	}
-	return {};
-}
-
-auto RegexMatcher::get_matches_to(std::vector<std::string>& out, std::string_view text) const -> bool {
-	out.clear();
-	auto cmatch = get_cmatch(text);
-	if (cmatch.size() < 2) {
-		return false;
-	}
-
-	auto const span = std::span{cmatch}.subspan(1);
-	out.append_range(span);
-	return true;
-}
-
-auto RegexMatcher::get_matches(std::string_view text) const -> std::vector<std::string> {
-	auto ret = std::vector<std::string>{};
-	get_matches_to(ret, text);
-	return ret;
-}
-
-auto RegexMatcher::get_match(std::string_view text) const -> std::string {
-	auto cmatch = get_cmatch(text);
-	if (cmatch.size() < 2) {
-		return {};
-	}
-	return cmatch[1]; // NOLINT(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-}
-
-auto RegexMatcher::get_cmatch(std::string_view const text) const -> std::cmatch {
-	auto ret = std::cmatch{};
-	auto const* text_end = text.data() + text.size();
-	if (!std::regex_match(text.data(), text_end, ret, m_regex)) {
-		return {};
-	}
-	return ret;
-}
-
-Matcher::Matcher() noexcept(false)
-	: m_episode_id(create_regex_matcher(R"([Ss](\d{2})[Ee](\d{2}))")),
-	  m_year(create_regex_matcher(R"(([1-9]\d{3}))")),
-	  m_resolution(create_regex_matcher(R"(([1-9]\d{2}(?:\d)?[pi]))")) {}
-
-auto Matcher::match_episode_index(std::string_view const text, EpisodeIndex& out_index) const -> bool {
-	if (text.empty() || !m_episode_id.get_matches_to(m_matches, text) || m_matches.size() != 2) {
-		return false;
-	}
-
-	out_index.season = klib::string_to_number(m_matches.at(0), 0);
-	out_index.episode = klib::string_to_number(m_matches.at(1), 0);
-
-	return true;
-}
-
-auto Matcher::match_year(std::string_view const text, int& out_year) const -> bool {
-	if (text.empty()) {
-		return false;
-	}
-
-	auto const match = m_year.get_match(text);
-	if (match.empty()) {
-		return false;
-	}
-
-	out_year = klib::string_to_number(match, 0);
-	return true;
-}
-
-auto Matcher::match_resolution(std::string_view text, std::string& out_resolution) const -> bool {
-	if (text.empty()) {
-		return false;
-	}
-
-	auto match = m_resolution.get_match(text);
-	if (match.empty()) {
-		return false;
-	}
-
-	out_resolution = std::move(match);
-	return true;
-}
 } // namespace util
 
 void util::to_lower(std::string& out) {
@@ -251,3 +148,155 @@ auto util::prompt_confirmation(std::string_view const message) -> bool {
 	return selection == klib::prompt::Selection::Confirm;
 }
 } // namespace vifo
+
+#pragma region TitleParser
+
+namespace vifo {
+namespace {
+[[nodiscard]] auto to_episode_index(std::string_view const text) -> EpisodeIndex {
+	static constexpr std::string_view form_v{"S00E00"};
+	klib_assert(text.size() == form_v.size());
+	return EpisodeIndex{
+		.season = klib::string_to_number(text.substr(1, 2), 0),
+		.episode = klib::string_to_number(text.substr(4, 2), 0),
+	};
+}
+
+auto search_to(std::cmatch& out, std::regex const& regex, std::string_view const text) -> bool {
+	return std::regex_search(text.data(), text.data() + text.size(), out, regex);
+}
+
+struct TitleYear {
+	std::string title{};
+	std::optional<int> year{};
+};
+
+class ComponentMatcher {
+  public:
+	[[nodiscard]] static auto self() -> ComponentMatcher const& {
+		static auto const s_ret = ComponentMatcher{};
+		return s_ret;
+	}
+
+	explicit ComponentMatcher() noexcept(false)
+		: m_year(R"([1-9]\d{3})"),
+		  m_episode_index(R"([Ss]\d{2}[Ee]\d{2})"),
+		  m_resolution(R"([1-9]\d{2}(\d)?[a-z]+)") {}
+
+	auto search_year(std::cmatch& out, std::string_view const text) const -> bool {
+		return search_to(out, m_year, text);
+	}
+
+	auto search_episode_index(std::cmatch& out, std::string_view const text) const -> bool {
+		return search_to(out, m_episode_index, text);
+	}
+
+	auto search_resolution(std::cmatch& out, std::string_view const text) const -> bool {
+		return search_to(out, m_resolution, text);
+	}
+
+  private:
+	std::regex m_year;
+	std::regex m_episode_index;
+	std::regex m_resolution;
+};
+
+[[nodiscard]] constexpr auto is_garbage(char const c) { return c == '[' || c == ']' || c == '.' || c == ' '; }
+
+[[nodiscard]] constexpr auto trim_title(std::string_view title) -> std::string_view {
+	while (!title.empty() && is_garbage(title.front())) {
+		title.remove_prefix(1);
+	}
+	while (!title.empty() && is_garbage(title.back())) {
+		title.remove_suffix(1);
+	}
+	return title;
+}
+
+[[nodiscard]] auto to_title_year(std::string_view text) -> TitleYear {
+	auto ret = TitleYear{};
+
+	auto match = std::cmatch{};
+	if (ComponentMatcher::self().search_resolution(match, text)) {
+		text = {match.prefix().first, match.prefix().second};
+	}
+
+	if (ComponentMatcher::self().search_year(match, text)) {
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+		auto const year_text = std::string_view{match[0].first, match[0].second};
+		ret.year = klib::string_to_number(year_text, 0);
+		text = {match.prefix().first, match.prefix().second};
+	}
+
+	ret.title = trim_title(text);
+	return ret;
+}
+
+class TitleParser {
+  public:
+	[[nodiscard]] auto operator()(fs::path const& path) -> TitleInfo {
+		m_parent = fs::weakly_canonical(path).parent_path();
+
+		auto const stem = path.stem().string();
+		if (!parse_episode(stem)) {
+			parse_title_year(stem);
+		}
+		return std::move(m_ret);
+	}
+
+  private:
+	auto parse_episode(std::string_view const stem) -> bool {
+		auto match = std::cmatch{};
+		if (!ComponentMatcher::self().search_episode_index(match, stem)) {
+			return false;
+		}
+
+		auto const pre_index = std::string_view{match.prefix().first, match.prefix().second};
+		auto const post_index = std::string_view{match.suffix().first, match.suffix().second};
+
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+		m_ret.episode_index = to_episode_index(std::string_view{match[0].first, match[0].second});
+		parse_title_year(pre_index);
+
+		auto const title_year = to_title_year(post_index);
+		m_ret.episode_title = title_year.title;
+
+		if (!m_ret.year) {
+			m_ret.year = title_year.year;
+		}
+
+		return true;
+	}
+
+	void parse_title_year(std::string_view const stem) {
+		auto title_year = to_title_year(stem);
+		m_ret.title = std::string{title_year.title};
+		m_ret.year = title_year.year;
+	}
+
+	TitleInfo m_ret{};
+
+	fs::path m_parent{};
+};
+} // namespace
+
+auto util::parse_title_info(fs::path const& path) -> TitleInfo { return TitleParser{}(path); }
+
+auto util::to_table(TitleInfo const& title_info) -> std::string {
+	auto table = klib::TextTable::Builder{}.add_column("key").add_column("value").build();
+
+	auto row = std::vector<std::string>{};
+	row = {"title", title_info.title};
+	table.push_row(std::move(row));
+	row = {"title_1", title_info.episode_title};
+	table.push_row(std::move(row));
+	row = {"index", title_info.episode_index ? std::format("{}", *title_info.episode_index) : std::string{}};
+	table.push_row(std::move(row));
+	row = {"year", title_info.year ? std::format("{}", *title_info.year) : std::string{}};
+	table.push_row(std::move(row));
+
+	return table.serialize();
+}
+} // namespace vifo
+
+#pragma endregion
