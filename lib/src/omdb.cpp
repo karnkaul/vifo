@@ -69,6 +69,15 @@ struct RequestBuilder {
 	http::Request request{.base_url = std::string{url_v}};
 };
 
+[[nodiscard]] auto validate_response(http::Response<dj::Json> response) -> http::Result<dj::Json> {
+	auto const& json = response.payload;
+	auto const& omdb_response = json["Response"];
+	if (omdb_response.as_string_view() == "False") {
+		return std::unexpected{response.rewrap_as_error(json["Error"].as_string_view())};
+	}
+	return std::move(response);
+}
+
 template <typename T>
 [[nodiscard]] auto to_type(http::Response<dj::Json> const& response) -> http::Response<T> {
 	auto ret = T{};
@@ -143,7 +152,10 @@ class Service : public IService {
 	}
 
 	[[nodiscard]] auto perform_search(Query const& query, std::string_view type) const -> http::Result<dj::Json> {
-		return m_gateway.get_json(build_request(query, type), create_secret());
+		return m_gateway.get_json(build_request(query, type), create_secret())
+			.and_then([](http::Response<dj::Json> response) {
+				return validate_response(std::move(response));
+			});
 	}
 
 	std::optional<kcurl::Curl> m_curl{};
