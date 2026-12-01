@@ -201,7 +201,9 @@ class ComponentMatcher {
 	std::regex m_resolution;
 };
 
-[[nodiscard]] constexpr auto is_garbage(char const c) { return c == '[' || c == ']' || c == '.' || c == ' '; }
+[[nodiscard]] constexpr auto is_garbage(char const c) {
+	return c == '[' || c == ']' || c == '(' || c == ')' || c == '.' || c == ' ';
+}
 
 [[nodiscard]] constexpr auto trim_title(std::string_view title) -> std::string_view {
 	while (!title.empty() && is_garbage(title.front())) {
@@ -288,9 +290,9 @@ auto util::to_table(TitleInfo const& title_info) -> std::string {
 	auto row = std::vector<std::string>{};
 	row = {"title", title_info.title};
 	table.push_row(std::move(row));
-	row = {"title_1", title_info.episode_title};
+	row = {"episode title", title_info.episode_title};
 	table.push_row(std::move(row));
-	row = {"index", title_info.episode_index ? std::format("{}", *title_info.episode_index) : std::string{}};
+	row = {"episode index", title_info.episode_index ? std::format("{}", *title_info.episode_index) : std::string{}};
 	table.push_row(std::move(row));
 	row = {"year", title_info.year ? std::format("{}", *title_info.year) : std::string{}};
 	table.push_row(std::move(row));

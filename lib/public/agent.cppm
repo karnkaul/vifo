@@ -11,6 +11,8 @@ class Agent {
   public:
 	[[nodiscard]] static auto create(fs::path const& config_path = {}) -> Result<Agent>;
 
+	[[nodiscard]] auto identify_source(fs::path const& source_path) const -> ExitCode;
+
 	[[nodiscard]] auto rename_sources(std::span<fs::path const> source_paths) -> ExitCode;
 	[[nodiscard]] auto rename_source(fs::path const& source_path) -> ExitCode {
 		return rename_sources({&source_path, 1});

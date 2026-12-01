@@ -6,10 +6,13 @@ export namespace vifo {
 namespace fs = std::filesystem;
 
 struct Error {
+	// TODO: cleanup
+	// Regex
 	enum class Type : std::int8_t {
 		Argument = 101,
 		Regex,
 		Syntax,
+		Identify,
 		DuplicateDestination,
 		TargetExists,
 		DirectoryCreation,
@@ -21,6 +24,7 @@ struct Error {
 		{Type::Argument, "InvalidArgument"},
 		{Type::Regex, "RegexError"},
 		{Type::Syntax, "SyntaxError"},
+		{Type::Identify, "IdentifyError"},
 		{Type::DuplicateDestination, "DuplicateDestination"},
 		{Type::TargetExists, "TargetExists"},
 		{Type::DirectoryCreation, "DirectoryCreationFailure"},

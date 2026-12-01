@@ -65,6 +65,19 @@ auto Agent::create(fs::path const& config_path) -> Result<Agent> {
 		});
 }
 
+auto Agent::identify_source(fs::path const& source_path) const -> ExitCode {
+	auto const stem = source_path.stem().string();
+	auto const inferred = util::parse_title_info(stem);
+	auto const omdb = m_title_cache->get_omdb_title(inferred);
+	std::println("inferred:\n{}", util::to_table(inferred));
+	if (!omdb) {
+		std::println(std::cerr, "Failed to fetch OMDB Title");
+		return to_exit_code(Error::Type::Identify);
+	}
+	std::println("omdb:\n{}", util::to_table(*omdb));
+	return ExitCode::Success;
+}
+
 auto Agent::rename_sources(std::span<fs::path const> source_paths) -> ExitCode {
 	if (source_paths.empty()) {
 		m_log.warn("No source paths provided");
