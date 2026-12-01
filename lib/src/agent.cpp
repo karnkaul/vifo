@@ -66,8 +66,7 @@ auto Agent::create(fs::path const& config_path) -> Result<Agent> {
 }
 
 auto Agent::identify_source(fs::path const& source_path) const -> ExitCode {
-	auto const stem = source_path.stem().string();
-	auto const inferred = util::parse_title_info(stem);
+	auto const inferred = util::parse_title_info(source_path);
 	auto const omdb = m_title_cache->get_omdb_title(inferred);
 	std::println("inferred:\n{}", util::to_table(inferred));
 	if (!omdb) {
@@ -86,6 +85,11 @@ auto Agent::rename_sources(std::span<fs::path const> source_paths) -> ExitCode {
 
 	auto directories = std::vector<VideoDirectory>{};
 	for (auto const& source_path : source_paths) {
+		if (!fs::exists(source_path)) {
+			m_log.error("Nonexistent source path: '{}'", source_path.generic_string());
+			return to_exit_code(Error::Type::Argument);
+		}
+
 		auto directory = VideoDirectory::from_path(source_path);
 		if (directory.files.empty()) {
 			m_log.warn("No video files found in: '{}'", source_path.generic_string());

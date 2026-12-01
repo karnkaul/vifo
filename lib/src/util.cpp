@@ -215,29 +215,41 @@ class ComponentMatcher {
 	return title;
 }
 
+[[nodiscard]] auto to_prefix(std::cmatch const& match) {
+	return trim_title({match.prefix().first, match.prefix().second});
+}
+
+[[nodiscard]] auto to_prefix_else_suffix(std::cmatch const& match) {
+	auto ret = to_prefix(match);
+	if (ret.empty()) {
+		ret = trim_title({match.suffix().first, match.suffix().second});
+	}
+	return ret;
+}
+
 [[nodiscard]] auto to_title_year(std::string_view text) -> TitleYear {
 	auto ret = TitleYear{};
 
 	auto match = std::cmatch{};
 	if (ComponentMatcher::self().search_resolution(match, text)) {
-		text = {match.prefix().first, match.prefix().second};
+		text = to_prefix(match);
 	}
 
 	if (ComponentMatcher::self().search_year(match, text)) {
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		auto const year_text = std::string_view{match[0].first, match[0].second};
 		ret.year = klib::string_to_number(year_text, 0);
-		text = {match.prefix().first, match.prefix().second};
+		text = to_prefix_else_suffix(match);
 	}
 
-	ret.title = trim_title(text);
+	ret.title = text;
 	return ret;
 }
 
 class TitleParser {
   public:
 	[[nodiscard]] auto operator()(fs::path const& path) -> TitleInfo {
-		m_parent = fs::weakly_canonical(path).parent_path();
+		m_parent = path.parent_path();
 
 		auto const stem = path.stem().string();
 		if (!parse_episode(stem)) {
@@ -282,7 +294,7 @@ class TitleParser {
 };
 } // namespace
 
-auto util::parse_title_info(fs::path const& path) -> TitleInfo { return TitleParser{}(path); }
+auto util::parse_title_info(fs::path const& path) -> TitleInfo { return TitleParser{}(fs::weakly_canonical(path)); }
 
 auto util::to_table(TitleInfo const& title_info) -> std::string {
 	auto table = klib::TextTable::Builder{}.add_column("key").add_column("value").build();
