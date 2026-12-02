@@ -2,7 +2,7 @@ export module vifo.formatter;
 
 export import vifo.video;
 export import vifo.title_cache;
-export import vifo.environment;
+export import vifo.expression;
 
 export namespace vifo {
 class Formatter {
