@@ -22,8 +22,9 @@ class Agent {
 	bool dry_run{};
 
   private:
+	[[nodiscard]] auto print_and_rename_manifest(Manifest manifest) -> ExitCode;
+
 	[[nodiscard]] auto rename_directories(std::span<VideoDirectory const> directories) -> ExitCode;
-	[[nodiscard]] auto rename_manifest(Manifest const& manifest, EntryFlag entry_flags) -> ExitCode;
 
 	klib::log::Typed<Agent> m_log{};
 

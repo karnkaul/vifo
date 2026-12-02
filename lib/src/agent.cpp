@@ -106,19 +106,7 @@ auto Agent::rename_sources(std::span<fs::path const> source_paths) -> ExitCode {
 	return rename_directories(directories);
 }
 
-auto Agent::rename_directories(std::span<VideoDirectory const> directories) -> ExitCode {
-	auto manifest = Manifest{};
-	for (auto const& video_directory : directories) {
-		auto directory_manifest = m_formatter.format_directory(video_directory, target_directory);
-		manifest.entries.append_range(std::move(directory_manifest.entries));
-		manifest.orphans.append_range(std::move(directory_manifest.orphans));
-	}
-
-	if (manifest.entries.empty()) {
-		m_log.info("Nothing to format");
-		return ExitCode::Success;
-	}
-
+auto Agent::print_and_rename_manifest(Manifest manifest) -> ExitCode {
 	auto const entry_flags = util::set_entry_flags(manifest.entries);
 	std::ranges::sort(manifest.entries, [](RenameEntry const& a, RenameEntry const& b) {
 		return a.destination < b.destination;
@@ -135,10 +123,6 @@ auto Agent::rename_directories(std::span<VideoDirectory const> directories) -> E
 		return ExitCode::Success;
 	}
 
-	return rename_manifest(manifest, entry_flags);
-}
-
-auto Agent::rename_manifest(Manifest const& manifest, EntryFlag const entry_flags) -> ExitCode {
 	if (!manifest.orphans.empty()) {
 		m_log.warn("1 or more unformatted (?) files detected");
 	}
@@ -154,5 +138,16 @@ auto Agent::rename_manifest(Manifest const& manifest, EntryFlag const entry_flag
 	auto const report = renamer.perform_renames(manifest.entries);
 
 	return report.exit_code;
+}
+
+auto Agent::rename_directories(std::span<VideoDirectory const> directories) -> ExitCode {
+	auto manifest = m_formatter.format_directories(directories, target_directory);
+
+	if (manifest.entries.empty()) {
+		m_log.info("Nothing to format");
+		return ExitCode::Success;
+	}
+
+	return print_and_rename_manifest(std::move(manifest));
 }
 } // namespace vifo

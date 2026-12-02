@@ -12,8 +12,13 @@ class Formatter {
 	[[nodiscard]] static auto create(std::shared_ptr<TitleCache> title_cache, Templates const& templates)
 		-> Result<Formatter>;
 
+	[[nodiscard]] auto format_directories(std::span<VideoDirectory const> directories,
+										  fs::path const& destination_root = {}) -> Manifest;
+
 	[[nodiscard]] auto format_directory(VideoDirectory const& directory, fs::path const& destination_root = {})
-		-> Manifest;
+		-> Manifest {
+		return format_directories({&directory, 1}, destination_root);
+	}
 
 	std::string_view subtitles_directory{subtitles_directory_v};
 
