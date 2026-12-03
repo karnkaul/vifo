@@ -9,27 +9,45 @@ import klib.log;
 export namespace vifo {
 class Agent {
   public:
-	[[nodiscard]] static auto create(fs::path const& config_path = {}) -> Result<Agent>;
+	bool dry_run{};
+
+  protected:
+	[[nodiscard]] auto print_and_rename_manifest(Manifest manifest) const -> ExitCode;
+
+	klib::log::Typed<Agent> m_log{};
+};
+
+class FormatAgent : public Agent {
+  public:
+	[[nodiscard]] static auto create(fs::path const& config_path = {}) -> Result<FormatAgent>;
 
 	[[nodiscard]] auto identify_source(fs::path const& source_path) const -> ExitCode;
 
-	[[nodiscard]] auto rename_sources(std::span<fs::path const> source_paths) -> ExitCode;
-	[[nodiscard]] auto rename_source(fs::path const& source_path) -> ExitCode {
-		return rename_sources({&source_path, 1});
+	[[nodiscard]] auto format_sources(std::span<fs::path const> source_paths) -> ExitCode;
+	[[nodiscard]] auto format_source(fs::path const& source_path) -> ExitCode {
+		return format_sources({&source_path, 1});
 	}
 
 	fs::path target_directory{};
-	bool dry_run{};
 
   private:
-	[[nodiscard]] auto print_and_rename_manifest(Manifest manifest) -> ExitCode;
-
-	[[nodiscard]] auto rename_directories(std::span<VideoDirectory const> directories) -> ExitCode;
-
-	klib::log::Typed<Agent> m_log{};
+	[[nodiscard]] auto format_directories(std::span<VideoDirectory const> directories) -> ExitCode;
 
 	ConfigLoader m_config_loader{};
 	std::shared_ptr<TitleCache> m_title_cache;
 	Formatter m_formatter;
+};
+
+class ReformatAgent : public Agent {
+  public:
+	[[nodiscard]] static auto create(std::string_view pattern) -> Result<ReformatAgent>;
+
+	[[nodiscard]] auto reformat_path(fs::path const& path) -> ExitCode;
+
+	ReformatFlag flags{ReformatFlag::All};
+	bool recurse_into_source{};
+
+  private:
+	Reformatter m_reformatter;
 };
 } // namespace vifo

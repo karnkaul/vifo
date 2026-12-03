@@ -41,7 +41,7 @@ namespace {
 		return to_exit_code(Error::Type::Argument);
 	}
 
-	auto agent = Agent::create(config_path);
+	auto agent = FormatAgent::create(config_path);
 	if (!agent) {
 		return handle_error(agent.error());
 	}
@@ -59,7 +59,7 @@ namespace {
 		agent_paths.emplace_back(source_path);
 	}
 
-	return agent->rename_sources(agent_paths);
+	return agent->format_sources(agent_paths);
 }
 } // namespace
 } // namespace vifo::cli

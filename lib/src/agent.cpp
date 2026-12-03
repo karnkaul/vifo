@@ -49,64 +49,7 @@ void print_manifest(Manifest const& manifest) {
 }
 } // namespace
 
-auto Agent::create(fs::path const& config_path) -> Result<Agent> {
-	auto ret = Agent{};
-	if (!ret.m_config_loader.try_load(config_path)) {
-		return to_error(Error::Type::Argument, "Failed to load Config");
-	}
-
-	ret.m_title_cache = std::make_shared<TitleCache>(std::string{ret.m_config_loader.config.omdb_api_token});
-
-	return Formatter::create(ret.m_title_cache, ret.m_config_loader.config.templates)
-		.transform([&](Formatter formatter) {
-			ret.m_formatter = std::move(formatter);
-			ret.m_log.info("vifo {}", build_version_str);
-			return std::move(ret);
-		});
-}
-
-auto Agent::identify_source(fs::path const& source_path) const -> ExitCode {
-	auto const inferred = util::parse_title_info(source_path);
-	auto const omdb = m_title_cache->get_omdb_title(inferred);
-	std::println("inferred:\n{}", util::to_table(inferred));
-	if (!omdb) {
-		std::println(std::cerr, "Failed to fetch OMDB Title");
-		return to_exit_code(Error::Type::Identify);
-	}
-	std::println("omdb:\n{}", util::to_table(*omdb));
-	return ExitCode::Success;
-}
-
-auto Agent::rename_sources(std::span<fs::path const> source_paths) -> ExitCode {
-	if (source_paths.empty()) {
-		m_log.warn("No source paths provided");
-		return to_exit_code(Error::Type::Argument);
-	}
-
-	auto directories = std::vector<VideoDirectory>{};
-	for (auto const& source_path : source_paths) {
-		if (!fs::exists(source_path)) {
-			m_log.error("Nonexistent source path: '{}'", source_path.generic_string());
-			return to_exit_code(Error::Type::Argument);
-		}
-
-		auto directory = VideoDirectory::from_path(source_path);
-		if (directory.files.empty()) {
-			m_log.warn("No video files found in: '{}'", source_path.generic_string());
-			continue;
-		}
-
-		directories.push_back(std::move(directory));
-	}
-
-	if (directories.empty()) {
-		return to_exit_code(Error::Type::Argument);
-	}
-
-	return rename_directories(directories);
-}
-
-auto Agent::print_and_rename_manifest(Manifest manifest) -> ExitCode {
+auto Agent::print_and_rename_manifest(Manifest manifest) const -> ExitCode {
 	auto const entry_flags = util::set_entry_flags(manifest.entries);
 	std::ranges::sort(manifest.entries, [](RenameEntry const& a, RenameEntry const& b) {
 		return a.destination < b.destination;
@@ -140,11 +83,88 @@ auto Agent::print_and_rename_manifest(Manifest manifest) -> ExitCode {
 	return report.exit_code;
 }
 
-auto Agent::rename_directories(std::span<VideoDirectory const> directories) -> ExitCode {
+auto FormatAgent::create(fs::path const& config_path) -> Result<FormatAgent> {
+	auto ret = FormatAgent{};
+	if (!ret.m_config_loader.try_load(config_path)) {
+		return to_error(Error::Type::Argument, "Failed to load Config");
+	}
+
+	ret.m_title_cache = std::make_shared<TitleCache>(std::string{ret.m_config_loader.config.omdb_api_token});
+
+	return Formatter::create(ret.m_title_cache, ret.m_config_loader.config.templates)
+		.transform([&](Formatter formatter) {
+			ret.m_formatter = std::move(formatter);
+			ret.m_log.info("vifo {}", build_version_str);
+			return std::move(ret);
+		});
+}
+
+auto FormatAgent::identify_source(fs::path const& source_path) const -> ExitCode {
+	auto const inferred = util::parse_title_info(source_path);
+	auto const omdb = m_title_cache->get_omdb_title(inferred);
+	std::println("inferred:\n{}", util::to_table(inferred));
+	if (!omdb) {
+		std::println(std::cerr, "Failed to fetch OMDB Title");
+		return to_exit_code(Error::Type::Identify);
+	}
+	std::println("omdb:\n{}", util::to_table(*omdb));
+	return ExitCode::Success;
+}
+
+auto FormatAgent::format_sources(std::span<fs::path const> source_paths) -> ExitCode {
+	if (source_paths.empty()) {
+		m_log.warn("No source paths provided");
+		return to_exit_code(Error::Type::Argument);
+	}
+
+	auto directories = std::vector<VideoDirectory>{};
+	for (auto const& source_path : source_paths) {
+		if (!fs::exists(source_path)) {
+			m_log.error("Nonexistent source path: '{}'", source_path.generic_string());
+			return to_exit_code(Error::Type::Argument);
+		}
+
+		auto directory = VideoDirectory::from_path(source_path);
+		if (directory.files.empty()) {
+			m_log.warn("No video files found in: '{}'", source_path.generic_string());
+			continue;
+		}
+
+		directories.push_back(std::move(directory));
+	}
+
+	if (directories.empty()) {
+		return to_exit_code(Error::Type::Argument);
+	}
+
+	return format_directories(directories);
+}
+
+auto FormatAgent::format_directories(std::span<VideoDirectory const> directories) -> ExitCode {
 	auto manifest = m_formatter.format_directories(directories, target_directory);
 
 	if (manifest.entries.empty()) {
 		m_log.info("Nothing to format");
+		return ExitCode::Success;
+	}
+
+	return print_and_rename_manifest(std::move(manifest));
+}
+
+auto ReformatAgent::create(std::string_view const pattern) -> Result<ReformatAgent> {
+	auto ret = ReformatAgent{};
+	return Reformatter::create(pattern).transform([&ret](Reformatter reformatter) {
+		ret.m_reformatter = std::move(reformatter);
+		return std::move(ret);
+	});
+}
+
+auto ReformatAgent::reformat_path(fs::path const& path) -> ExitCode {
+	m_reformatter.flags = flags;
+	auto manifest = m_reformatter.reformat_path(path);
+
+	if (manifest.entries.empty()) {
+		m_log.info("Nothing to reformat");
 		return ExitCode::Success;
 	}
 

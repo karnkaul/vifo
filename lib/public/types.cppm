@@ -58,6 +58,15 @@ enum class EntryFlag : std::uint8_t {
 };
 [[nodiscard]] constexpr auto enable_enum_bitops(EntryFlag /*unused*/) { return true; }
 
+enum class ReformatFlag : std::uint8_t {
+	None = 0,
+	File = 1 << 0,
+	Directory = 1 << 1,
+	Recurse = 1 << 2,
+	All = File | Directory | Recurse,
+};
+[[nodiscard]] constexpr auto enable_enum_bitops(ReformatFlag /*unused*/) { return true; }
+
 struct SeasonIndex {
 	auto operator==(SeasonIndex const&) const -> bool = default;
 

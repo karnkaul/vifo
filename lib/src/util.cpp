@@ -242,7 +242,7 @@ class ComponentMatcher {
 		text = to_prefix_else_suffix(match);
 	}
 
-	ret.title = text;
+	ret.title = trim_title(text);
 	return ret;
 }
 

@@ -50,4 +50,24 @@ class Formatter {
 
 	VideoType m_video_type{};
 };
+
+class Reformatter {
+  public:
+	[[nodiscard]] static auto create(std::string_view pattern) -> Result<Reformatter>;
+
+	[[nodiscard]] auto reformat_path(fs::path const& path) -> Manifest;
+
+	ReformatFlag flags{ReformatFlag::All};
+
+  private:
+	void reformat_entry(fs::path const& path);
+	void reformat_directory(fs::path const& path);
+	void reformat_file(fs::path const& path);
+	void process_path(fs::path const& path);
+
+	Expression m_expression;
+	Environment m_environment{};
+
+	Manifest m_manifest{};
+};
 } // namespace vifo
