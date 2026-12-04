@@ -10,6 +10,7 @@ export namespace vifo {
 class Agent {
   public:
 	bool dry_run{};
+	bool noconfirm{};
 
   protected:
 	[[nodiscard]] auto print_and_rename_manifest(Manifest manifest) const -> ExitCode;

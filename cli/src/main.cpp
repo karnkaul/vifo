@@ -16,11 +16,13 @@ namespace {
 	auto config_path = std::string_view{};
 	auto dry_run = bool{};
 	auto identify = bool{};
+	auto noconfirm = bool{};
 	auto spec = clap::spec::Parameters{
 		.parameters =
 			{
 				clap::named_option(config_path, "c,config"),
 				clap::named_flag(dry_run, "d,dry-run"),
+				clap::named_flag(noconfirm, "noconfirm"),
 				clap::named_option(target_directory, "t,target-dir", "Target directory"),
 				clap::named_flag(identify, "i,identify", "Identify Title"),
 				clap::positional_list(source_paths, "PATH", "Source path(s)"),
@@ -48,6 +50,7 @@ namespace {
 
 	agent->target_directory = target_directory;
 	agent->dry_run = dry_run;
+	agent->noconfirm = noconfirm;
 
 	if (identify) {
 		return agent->identify_source(source_paths.front());

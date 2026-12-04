@@ -73,7 +73,9 @@ auto Agent::print_and_rename_manifest(Manifest manifest) const -> ExitCode {
 		m_log.warn("1 or more existing (E) destinations detected");
 	}
 
-	if (!util::prompt_confirmation("rename?")) {
+	if (noconfirm) {
+		m_log.info("Skpping rename confirmation");
+	} else if (!util::prompt_confirmation("rename?")) {
 		return to_exit_code(Error::Type::Aborted);
 	}
 
