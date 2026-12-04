@@ -71,7 +71,7 @@ class VideoDirectoryBuilder {
 			}
 
 			auto video = VideoFile{.path = it.path()};
-			video.title = TitleInfo::from_filename(video.path);
+			video.title = util::parse_title_info(video.path);
 
 			m_ret.files.push_back(std::move(video));
 		}
@@ -113,7 +113,7 @@ class VideoDirectoryBuilder {
 			}
 
 			if (!subtitle.title) {
-				subtitle.title = TitleInfo::from_filename(subtitle.path);
+				subtitle.title = util::parse_title_info(subtitle.path);
 			}
 			if (!subtitle.title->is_episode()) {
 				return false;
@@ -158,7 +158,7 @@ auto VideoDirectory::from_path(fs::path const& path) -> VideoDirectory {
 	}
 
 	auto ret = VideoDirectory{.path = path.parent_path()};
-	ret.files.push_back(VideoFile{.path = path, .title = TitleInfo::from_filename(path)});
+	ret.files.push_back(VideoFile{.path = path, .title = util::parse_title_info(path)});
 
 	return ret;
 }

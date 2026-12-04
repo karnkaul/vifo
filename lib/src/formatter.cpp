@@ -39,16 +39,23 @@ auto Formatter::create(std::shared_ptr<TitleCache> title_cache, Templates const&
 	});
 }
 
-auto Formatter::format_directory(VideoDirectory const& directory, fs::path const& destination_root) -> Manifest {
-	m_source_root = directory.path.parent_path();
+auto Formatter::format_directories(std::span<VideoDirectory const> directories, fs::path const& destination_root)
+	-> Manifest {
+	m_manifest.entries.clear();
+	m_manifest.orphans.clear();
+
 	if (destination_root.empty()) {
 		m_destination_root = fs::current_path();
 	} else {
 		m_destination_root = fs::weakly_canonical(destination_root);
 	}
 
-	for (auto const& video_file : directory.files) {
-		format_video(video_file);
+	for (auto const& directory : directories) {
+		m_source_root = directory.path.parent_path();
+
+		for (auto const& video_file : directory.files) {
+			format_video(video_file);
+		}
 	}
 
 	return std::move(m_manifest);
@@ -160,4 +167,81 @@ void Formatter::push_video(VideoFile const& source, std::string_view const inter
 }
 
 void Formatter::push_orphan(fs::path path) { m_manifest.orphans.push_back(std::move(path)); }
+
+auto Reformatter::create(std::string_view const pattern) -> Result<Reformatter> {
+	auto ret = Reformatter{};
+	return Expression::create(pattern).transform([&](Expression expression) {
+		ret.m_expression = std::move(expression);
+		return std::move(ret);
+	});
+}
+
+auto Reformatter::reformat_path(fs::path const& path) -> Manifest {
+	m_manifest.entries.clear();
+	m_manifest.orphans.clear();
+
+	process_path(path);
+
+	return std::move(m_manifest);
+}
+
+void Reformatter::reformat_entry(fs::path const& path) {
+	if (fs::is_symlink(path)) {
+		return;
+	}
+
+	auto source = fs::weakly_canonical(path);
+	auto title_info = util::parse_title_info(source);
+	if (title_info.title.empty()) {
+		return;
+	}
+
+	m_environment.set_title(std::move(title_info));
+	auto const filename = to_filename(source, m_environment.interpolate(m_expression));
+	if (filename.empty()) {
+		m_manifest.orphans.push_back(std::move(source));
+		return;
+	}
+
+	auto const parent = source.parent_path();
+	auto entry = RenameEntry{.source = std::move(source), .destination = parent / filename};
+	m_manifest.entries.push_back(std::move(entry));
+}
+
+void Reformatter::reformat_directory(fs::path const& path) {
+	if ((flags & ReformatFlag::Directory) != ReformatFlag::Directory) {
+		return;
+	}
+
+	reformat_entry(path);
+}
+
+void Reformatter::reformat_file(fs::path const& path) {
+	if ((flags & ReformatFlag::File) != ReformatFlag::File) {
+		return;
+	}
+
+	reformat_entry(path);
+}
+
+void Reformatter::process_path(fs::path const& path) {
+	if (fs::is_regular_file(path)) {
+		reformat_file(path);
+		return;
+	}
+
+	if ((flags & ReformatFlag::Recurse) != ReformatFlag::Recurse) {
+		reformat_directory(path);
+		return;
+	}
+
+	auto err = std::error_code{};
+	for (auto const& it : fs::directory_iterator{path, err}) {
+		if (it.is_directory()) {
+			reformat_directory(it.path());
+		} else {
+			reformat_file(it.path());
+		}
+	}
+}
 } // namespace vifo

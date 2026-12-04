@@ -3,7 +3,7 @@ module vifo.title_cache;
 import vifo.util;
 
 namespace vifo {
-auto MovieCache::CachedMovie::is_match(TitleInfo const& inferred) const -> bool {
+auto CachedTitle::is_match(TitleInfo const& inferred) const -> bool {
 	if (!util::iequals(inferred.title, inferred_title)) {
 		return false;
 	}
@@ -13,6 +13,20 @@ auto MovieCache::CachedMovie::is_match(TitleInfo const& inferred) const -> bool 
 	return true;
 }
 
+auto CachedTitle::get_search_title() const -> std::string_view {
+	if (omdb_title) {
+		return omdb_title->title;
+	}
+	return inferred_title;
+}
+
+auto CachedTitle::get_search_year() const -> std::optional<int> {
+	if (omdb_title) {
+		return omdb_title->year;
+	}
+	return inferred_year;
+}
+
 MovieCache::MovieCache(omdb::IService const& omdb) : m_omdb(&omdb) {}
 
 auto MovieCache::get_omdb_title(TitleInfo const& inferred) -> std::optional<TitleInfo> {
@@ -20,14 +34,14 @@ auto MovieCache::get_omdb_title(TitleInfo const& inferred) -> std::optional<Titl
 		return {};
 	}
 
-	auto const it = std::ranges::find_if(m_movies, [&](CachedMovie const& cm) {
-		return cm.is_match(inferred);
+	auto const it = std::ranges::find_if(m_movies, [&](CachedTitle const& cached) {
+		return cached.is_match(inferred);
 	});
 	if (it != m_movies.end()) {
 		return it->omdb_title;
 	}
 
-	auto& movie = m_movies.emplace_back(CachedMovie{
+	auto& movie = m_movies.emplace_back(CachedTitle{
 		.inferred_title = inferred.title,
 		.inferred_year = inferred.year,
 	});
@@ -45,10 +59,6 @@ auto MovieCache::get_omdb_title(TitleInfo const& inferred) -> std::optional<Titl
 	return movie.omdb_title;
 }
 
-auto EpisodeCache::CachedSeries::is_match(TitleInfo const& inferred) const -> bool {
-	return util::iequals(inferred.title, inferred_title) && inferred.year == inferred_year;
-}
-
 EpisodeCache::EpisodeCache(omdb::IService const& omdb) : m_omdb(&omdb) {}
 
 auto EpisodeCache::get_omdb_title(TitleInfo const& inferred) -> std::optional<TitleInfo> {
@@ -58,10 +68,10 @@ auto EpisodeCache::get_omdb_title(TitleInfo const& inferred) -> std::optional<Ti
 
 	auto& series = get_series(inferred);
 	if (!inferred.is_episode()) {
-		return series.omdb_title;
+		return series.cached_title.omdb_title;
 	}
 
-	auto& season = get_season(series, inferred.episode_index->season);
+	auto& season = get_season(series, SeasonIndex{.season = inferred.episode_index->season});
 
 	auto const pred = [number = inferred.episode_index->episode](TitleInfo const& ti) {
 		return ti.episode_index->episode == number;
@@ -77,15 +87,18 @@ auto EpisodeCache::get_omdb_title(TitleInfo const& inferred) -> std::optional<Ti
 
 auto EpisodeCache::get_series(TitleInfo const& inferred) -> CachedSeries& {
 	auto const it = std::ranges::find_if(m_series, [&](CachedSeries const& cs) {
-		return cs.is_match(inferred);
+		return cs.cached_title.is_match(inferred);
 	});
 	if (it != m_series.end()) {
 		return *it;
 	}
 
 	auto& series = m_series.emplace_back(CachedSeries{
-		.inferred_title = inferred.title,
-		.inferred_year = inferred.year,
+		.cached_title =
+			CachedTitle{
+				.inferred_title = inferred.title,
+				.inferred_year = inferred.year,
+			},
 	});
 
 	auto result = m_omdb->search_series(inferred.title, inferred.year);
@@ -94,7 +107,7 @@ auto EpisodeCache::get_series(TitleInfo const& inferred) -> CachedSeries& {
 		return series;
 	}
 
-	series.omdb_title = TitleInfo{
+	series.cached_title.omdb_title = TitleInfo{
 		.title = std::move(result->payload.title),
 		.year = result->payload.year,
 	};
@@ -102,35 +115,24 @@ auto EpisodeCache::get_series(TitleInfo const& inferred) -> CachedSeries& {
 	return series;
 }
 
-auto EpisodeCache::get_season(CachedSeries& series, int const season_number) -> CachedSeason& {
-	auto const it = std::ranges::find_if(series.seasons, [season_number](CachedSeason const& cs) {
-		return cs.season_number == season_number;
+auto EpisodeCache::get_season(CachedSeries& series, SeasonIndex const index) -> CachedSeason& {
+	auto const it = std::ranges::find_if(series.seasons, [index](CachedSeason const& cached) {
+		return cached.index == index;
 	});
 	if (it != series.seasons.end()) {
 		return *it;
 	}
 
 	auto& season = series.seasons.emplace_back(CachedSeason{
-		.season_number = season_number,
+		.index = index,
 	});
 
-	auto const search_title = [&] -> std::string_view {
-		if (series.omdb_title) {
-			return series.omdb_title->title;
-		}
-		return series.inferred_title;
-	}();
+	auto const search_title = series.cached_title.get_search_title();
+	auto const year = series.cached_title.get_search_year();
 
-	auto const year = [&] {
-		if (series.omdb_title) {
-			return series.omdb_title->year;
-		}
-		return series.inferred_year;
-	}();
-
-	auto result = m_omdb->search_season(search_title, season_number, year);
+	auto result = m_omdb->search_season(search_title, index.season, year);
 	if (!result) {
-		m_log.warn("Failed to fetch {} for series: '{}'", SeasonIndex{.season = season_number}, series.inferred_title);
+		m_log.warn("Failed to fetch {} for series: '{}'", index, search_title);
 		return season;
 	}
 
@@ -138,7 +140,7 @@ auto EpisodeCache::get_season(CachedSeries& series, int const season_number) -> 
 		auto episode = TitleInfo{
 			.title = result->payload.title,
 			.episode_title = std::move(omdb_episode.title),
-			.episode_index = EpisodeIndex{.season = season_number, .episode = omdb_episode.number},
+			.episode_index = EpisodeIndex{.season = index.season, .episode = omdb_episode.number},
 			.year = year.value_or(0),
 		};
 		season.episodes.push_back(std::move(episode));

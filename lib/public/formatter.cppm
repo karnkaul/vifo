@@ -2,7 +2,7 @@ export module vifo.formatter;
 
 export import vifo.video;
 export import vifo.title_cache;
-export import vifo.environment;
+export import vifo.expression;
 
 export namespace vifo {
 class Formatter {
@@ -12,8 +12,13 @@ class Formatter {
 	[[nodiscard]] static auto create(std::shared_ptr<TitleCache> title_cache, Templates const& templates)
 		-> Result<Formatter>;
 
+	[[nodiscard]] auto format_directories(std::span<VideoDirectory const> directories,
+										  fs::path const& destination_root = {}) -> Manifest;
+
 	[[nodiscard]] auto format_directory(VideoDirectory const& directory, fs::path const& destination_root = {})
-		-> Manifest;
+		-> Manifest {
+		return format_directories({&directory, 1}, destination_root);
+	}
 
 	std::string_view subtitles_directory{subtitles_directory_v};
 
@@ -44,5 +49,25 @@ class Formatter {
 	Manifest m_manifest{};
 
 	VideoType m_video_type{};
+};
+
+class Reformatter {
+  public:
+	[[nodiscard]] static auto create(std::string_view pattern) -> Result<Reformatter>;
+
+	[[nodiscard]] auto reformat_path(fs::path const& path) -> Manifest;
+
+	ReformatFlag flags{ReformatFlag::All};
+
+  private:
+	void reformat_entry(fs::path const& path);
+	void reformat_directory(fs::path const& path);
+	void reformat_file(fs::path const& path);
+	void process_path(fs::path const& path);
+
+	Expression m_expression;
+	Environment m_environment{};
+
+	Manifest m_manifest{};
 };
 } // namespace vifo

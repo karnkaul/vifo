@@ -6,10 +6,13 @@ export namespace vifo {
 namespace fs = std::filesystem;
 
 struct Error {
+	// TODO: cleanup
+	// Regex
 	enum class Type : std::int8_t {
 		Argument = 101,
 		Regex,
 		Syntax,
+		Identify,
 		DuplicateDestination,
 		TargetExists,
 		DirectoryCreation,
@@ -21,6 +24,7 @@ struct Error {
 		{Type::Argument, "InvalidArgument"},
 		{Type::Regex, "RegexError"},
 		{Type::Syntax, "SyntaxError"},
+		{Type::Identify, "IdentifyError"},
 		{Type::DuplicateDestination, "DuplicateDestination"},
 		{Type::TargetExists, "TargetExists"},
 		{Type::DirectoryCreation, "DirectoryCreationFailure"},
@@ -53,6 +57,15 @@ enum class EntryFlag : std::uint8_t {
 	Exists = 1 << 1,
 };
 [[nodiscard]] constexpr auto enable_enum_bitops(EntryFlag /*unused*/) { return true; }
+
+enum class ReformatFlag : std::uint8_t {
+	None = 0,
+	File = 1 << 0,
+	Directory = 1 << 1,
+	Recurse = 1 << 2,
+	All = File | Directory | Recurse,
+};
+[[nodiscard]] constexpr auto enable_enum_bitops(ReformatFlag /*unused*/) { return true; }
 
 struct SeasonIndex {
 	auto operator==(SeasonIndex const&) const -> bool = default;
@@ -89,6 +102,15 @@ struct SeriesTemplate {
 struct Templates {
 	MovieTemplate movie{};
 	SeriesTemplate series{};
+};
+
+struct TitleInfo {
+	[[nodiscard]] auto is_episode() const -> bool { return episode_index.has_value(); }
+
+	std::string title{};
+	std::string episode_title{};
+	std::optional<EpisodeIndex> episode_index{};
+	std::optional<int> year{};
 };
 
 struct RenameEntry {
