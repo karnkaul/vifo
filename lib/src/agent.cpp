@@ -22,7 +22,7 @@ namespace {
 
 auto print_entries(std::span<RenameEntry const> entries, int next_number) -> int {
 	for (auto const& entry : entries) {
-		std::println("{}. {}+ {}", next_number, serialize_flags(entry.flags), entry.destination.generic_string());
+		std::println("{}. {}\n  + {}", next_number, serialize_flags(entry.flags), entry.destination.generic_string());
 		++next_number;
 		std::println("  - {}", entry.source.generic_string());
 	}
