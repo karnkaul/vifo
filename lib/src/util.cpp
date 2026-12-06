@@ -291,6 +291,10 @@ class TitleParser {
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		m_ret.episode_index = to_episode_index(std::string_view{match[0].first, match[0].second});
 		parse_title_year(pre_index);
+		if (m_ret.title.empty() && m_parent.has_parent_path()) {
+			auto title_year = to_title_year(m_parent.parent_path().stem().string());
+			m_ret.title = std::move(title_year.title);
+		}
 
 		auto const title_year = to_title_year(post_index);
 		m_ret.episode_title = title_year.title;
