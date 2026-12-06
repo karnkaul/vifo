@@ -49,6 +49,8 @@ void print_manifest(Manifest const& manifest) {
 }
 } // namespace
 
+Agent::Agent() { m_log.info("vifo {}", build_version_str); }
+
 auto Agent::print_and_rename_manifest(Manifest manifest) const -> ExitCode {
 	auto const entry_flags = util::set_entry_flags(manifest.entries);
 	std::ranges::sort(manifest.entries, [](RenameEntry const& a, RenameEntry const& b) {
@@ -96,7 +98,6 @@ auto FormatAgent::create(fs::path const& config_path) -> Result<FormatAgent> {
 	return Formatter::create(ret.m_title_cache, ret.m_config_loader.config.templates)
 		.transform([&](Formatter formatter) {
 			ret.m_formatter = std::move(formatter);
-			ret.m_log.info("vifo {}", build_version_str);
 			return std::move(ret);
 		});
 }

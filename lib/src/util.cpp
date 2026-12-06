@@ -201,9 +201,8 @@ class ComponentMatcher {
 	std::regex m_resolution;
 };
 
-[[nodiscard]] constexpr auto is_garbage(char const c) {
-	return c == '[' || c == ']' || c == '(' || c == ')' || c == '.' || c == ' ';
-}
+constexpr std::string_view garbage_v{"[](). ,-_"};
+[[nodiscard]] constexpr auto is_garbage(char const c) { return garbage_v.contains(c); }
 
 [[nodiscard]] constexpr auto trim_title(std::string_view title) -> std::string_view {
 	while (!title.empty() && is_garbage(title.front())) {
@@ -215,14 +214,35 @@ class ComponentMatcher {
 	return title;
 }
 
+[[nodiscard]] auto strip_to_title(std::string_view title) -> std::string {
+	auto ret = std::string{};
+	while (!title.empty()) {
+		auto const front = title.front();
+		auto bracket_end = std::string_view::npos;
+		switch (front) {
+		case '[': bracket_end = title.find(']'); break;
+		case '(': bracket_end = title.find(')'); break;
+		default: break;
+		}
+		if (bracket_end != std::string_view::npos) {
+			title.remove_prefix(bracket_end + 1);
+			continue;
+		}
+
+		ret.push_back(front);
+		title.remove_prefix(1);
+	}
+	return std::string{trim_title(ret)};
+}
+
 [[nodiscard]] auto to_prefix(std::cmatch const& match) {
-	return trim_title({match.prefix().first, match.prefix().second});
+	return std::string_view{match.prefix().first, match.prefix().second};
 }
 
 [[nodiscard]] auto to_prefix_else_suffix(std::cmatch const& match) {
 	auto ret = to_prefix(match);
 	if (ret.empty()) {
-		ret = trim_title({match.suffix().first, match.suffix().second});
+		ret = {match.suffix().first, match.suffix().second};
 	}
 	return ret;
 }
@@ -242,7 +262,7 @@ class ComponentMatcher {
 		text = to_prefix_else_suffix(match);
 	}
 
-	ret.title = trim_title(text);
+	ret.title = strip_to_title(text);
 	return ret;
 }
 

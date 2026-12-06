@@ -9,6 +9,8 @@ import klib.log;
 export namespace vifo {
 class Agent {
   public:
+	explicit Agent();
+
 	bool dry_run{};
 	bool noconfirm{};
 
