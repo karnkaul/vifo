@@ -8,8 +8,3 @@ function(add_tool NAME SOURCE)
 endfunction()
 
 add_tool(mirror-tree mirror_tree.cpp)
-add_tool(vifo-reformat reformat.cpp)
-
-message(STATUS "[vifo-reformat] setting up install")
-include(GNUInstallDirs)
-install(TARGETS vifo-reformat)

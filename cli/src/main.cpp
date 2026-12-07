@@ -45,7 +45,7 @@ namespace {
 		return to_exit_code(Error::Type::Argument);
 	}
 
-	auto agent = FormatAgent::create(config_path);
+	auto agent = Agent::create(config_path);
 	if (!agent) {
 		return handle_error(agent.error());
 	}

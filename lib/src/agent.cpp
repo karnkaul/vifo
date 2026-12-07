@@ -87,8 +87,8 @@ auto Agent::print_and_rename_manifest(Manifest manifest) const -> ExitCode {
 	return report.exit_code;
 }
 
-auto FormatAgent::create(fs::path const& config_path) -> Result<FormatAgent> {
-	auto ret = FormatAgent{};
+auto Agent::create(fs::path const& config_path) -> Result<Agent> {
+	auto ret = Agent{};
 	if (!ret.m_config_loader.try_load(config_path)) {
 		return to_error(Error::Type::Argument, "Failed to load Config");
 	}
@@ -103,7 +103,7 @@ auto FormatAgent::create(fs::path const& config_path) -> Result<FormatAgent> {
 		});
 }
 
-auto FormatAgent::identify_source(fs::path const& source_path, std::string_view const imdb_id) const -> ExitCode {
+auto Agent::identify_source(fs::path const& source_path, std::string_view const imdb_id) const -> ExitCode {
 	auto const inferred = util::parse_title_info(source_path);
 	auto const omdb = m_title_database->get_omdb_title(inferred, imdb_id);
 	std::println("inferred:\n{}", util::to_table(inferred));
@@ -115,7 +115,7 @@ auto FormatAgent::identify_source(fs::path const& source_path, std::string_view 
 	return ExitCode::Success;
 }
 
-auto FormatAgent::format_sources(std::span<fs::path const> source_paths, std::string_view const imdb_id_override)
+auto Agent::format_sources(std::span<fs::path const> source_paths, std::string_view const imdb_id_override)
 	-> ExitCode {
 	if (source_paths.empty()) {
 		m_log.warn("No source paths provided");
@@ -145,33 +145,13 @@ auto FormatAgent::format_sources(std::span<fs::path const> source_paths, std::st
 	return format_directories(directories, imdb_id_override);
 }
 
-auto FormatAgent::format_directories(std::span<VideoDirectory const> directories,
-									 std::string_view const imdb_id_override) -> ExitCode {
+auto Agent::format_directories(std::span<VideoDirectory const> directories, std::string_view const imdb_id_override)
+	-> ExitCode {
 	m_formatter.imdb_id_override = imdb_id_override;
 	auto manifest = m_formatter.format_directories(directories, target_directory);
 
 	if (manifest.entries.empty()) {
 		m_log.info("Nothing to format");
-		return ExitCode::Success;
-	}
-
-	return print_and_rename_manifest(std::move(manifest));
-}
-
-auto ReformatAgent::create(std::string_view const pattern) -> Result<ReformatAgent> {
-	auto ret = ReformatAgent{};
-	return Reformatter::create(pattern).transform([&ret](Reformatter reformatter) {
-		ret.m_reformatter = std::move(reformatter);
-		return std::move(ret);
-	});
-}
-
-auto ReformatAgent::reformat_path(fs::path const& path) -> ExitCode {
-	m_reformatter.flags = flags;
-	auto manifest = m_reformatter.reformat_path(path);
-
-	if (manifest.entries.empty()) {
-		m_log.info("Nothing to reformat");
 		return ExitCode::Success;
 	}
 
