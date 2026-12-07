@@ -74,6 +74,8 @@ struct SeasonIndex {
 };
 
 struct EpisodeIndex {
+	[[nodiscard]] constexpr auto to_season_index() const -> SeasonIndex { return SeasonIndex{.season = season}; }
+
 	auto operator<=>(EpisodeIndex const&) const = default;
 
 	int season{};

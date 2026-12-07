@@ -103,9 +103,9 @@ auto FormatAgent::create(fs::path const& config_path) -> Result<FormatAgent> {
 		});
 }
 
-auto FormatAgent::identify_source(fs::path const& source_path) const -> ExitCode {
+auto FormatAgent::identify_source(fs::path const& source_path, std::string_view const imdb_id) const -> ExitCode {
 	auto const inferred = util::parse_title_info(source_path);
-	auto const omdb = m_title_database->get_omdb_title(inferred);
+	auto const omdb = m_title_database->get_omdb_title(inferred, imdb_id);
 	std::println("inferred:\n{}", util::to_table(inferred));
 	if (!omdb) {
 		std::println(std::cerr, "Failed to fetch OMDB Title");
@@ -115,7 +115,8 @@ auto FormatAgent::identify_source(fs::path const& source_path) const -> ExitCode
 	return ExitCode::Success;
 }
 
-auto FormatAgent::format_sources(std::span<fs::path const> source_paths) -> ExitCode {
+auto FormatAgent::format_sources(std::span<fs::path const> source_paths, std::string_view const imdb_id_override)
+	-> ExitCode {
 	if (source_paths.empty()) {
 		m_log.warn("No source paths provided");
 		return to_exit_code(Error::Type::Argument);
@@ -141,10 +142,12 @@ auto FormatAgent::format_sources(std::span<fs::path const> source_paths) -> Exit
 		return to_exit_code(Error::Type::Argument);
 	}
 
-	return format_directories(directories);
+	return format_directories(directories, imdb_id_override);
 }
 
-auto FormatAgent::format_directories(std::span<VideoDirectory const> directories) -> ExitCode {
+auto FormatAgent::format_directories(std::span<VideoDirectory const> directories,
+									 std::string_view const imdb_id_override) -> ExitCode {
+	m_formatter.imdb_id_override = imdb_id_override;
 	auto manifest = m_formatter.format_directories(directories, target_directory);
 
 	if (manifest.entries.empty()) {

@@ -24,17 +24,19 @@ class FormatAgent : public Agent {
   public:
 	[[nodiscard]] static auto create(fs::path const& config_path = {}) -> Result<FormatAgent>;
 
-	[[nodiscard]] auto identify_source(fs::path const& source_path) const -> ExitCode;
+	[[nodiscard]] auto identify_source(fs::path const& source_path, std::string_view imdb_id = {}) const -> ExitCode;
 
-	[[nodiscard]] auto format_sources(std::span<fs::path const> source_paths) -> ExitCode;
-	[[nodiscard]] auto format_source(fs::path const& source_path) -> ExitCode {
-		return format_sources({&source_path, 1});
+	[[nodiscard]] auto format_sources(std::span<fs::path const> source_paths, std::string_view imdb_id_override = {})
+		-> ExitCode;
+	[[nodiscard]] auto format_source(fs::path const& source_path, std::string_view imdb_id_override = {}) -> ExitCode {
+		return format_sources({&source_path, 1}, imdb_id_override);
 	}
 
 	fs::path target_directory{};
 
   private:
-	[[nodiscard]] auto format_directories(std::span<VideoDirectory const> directories) -> ExitCode;
+	[[nodiscard]] auto format_directories(std::span<VideoDirectory const> directories,
+										  std::string_view imdb_id_override) -> ExitCode;
 
 	ConfigLoader m_config_loader{};
 	std::unique_ptr<omdb::IService> m_omdb;
