@@ -37,7 +37,8 @@ class FormatAgent : public Agent {
 	[[nodiscard]] auto format_directories(std::span<VideoDirectory const> directories) -> ExitCode;
 
 	ConfigLoader m_config_loader{};
-	std::shared_ptr<TitleCache> m_title_cache;
+	std::unique_ptr<omdb::IService> m_omdb;
+	std::shared_ptr<TitleDatabase> m_title_database;
 	Formatter m_formatter;
 };
 

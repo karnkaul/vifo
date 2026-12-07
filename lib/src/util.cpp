@@ -326,6 +326,8 @@ auto util::to_table(TitleInfo const& title_info) -> std::string {
 	auto row = std::vector<std::string>{};
 	row = {"title", title_info.title};
 	table.push_row(std::move(row));
+	row = {"imdb id", title_info.imdb_id};
+	table.push_row(std::move(row));
 	row = {"episode title", title_info.episode_title};
 	table.push_row(std::move(row));
 	row = {"episode index", title_info.episode_index ? std::format("{}", *title_info.episode_index) : std::string{}};

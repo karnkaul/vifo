@@ -93,9 +93,10 @@ auto FormatAgent::create(fs::path const& config_path) -> Result<FormatAgent> {
 		return to_error(Error::Type::Argument, "Failed to load Config");
 	}
 
-	ret.m_title_cache = std::make_shared<TitleCache>(std::string{ret.m_config_loader.config.omdb_api_token});
+	ret.m_omdb = omdb::IService::create(std::string{ret.m_config_loader.config.omdb_api_token});
+	ret.m_title_database = std::make_shared<TitleDatabase>(*ret.m_omdb);
 
-	return Formatter::create(ret.m_title_cache, ret.m_config_loader.config.templates)
+	return Formatter::create(ret.m_title_database, ret.m_config_loader.config.templates)
 		.transform([&](Formatter formatter) {
 			ret.m_formatter = std::move(formatter);
 			return std::move(ret);
@@ -104,7 +105,7 @@ auto FormatAgent::create(fs::path const& config_path) -> Result<FormatAgent> {
 
 auto FormatAgent::identify_source(fs::path const& source_path) const -> ExitCode {
 	auto const inferred = util::parse_title_info(source_path);
-	auto const omdb = m_title_cache->get_omdb_title(inferred);
+	auto const omdb = m_title_database->get_omdb_title(inferred);
 	std::println("inferred:\n{}", util::to_table(inferred));
 	if (!omdb) {
 		std::println(std::cerr, "Failed to fetch OMDB Title");

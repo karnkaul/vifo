@@ -26,13 +26,13 @@ void fixup_episode_title(TitleInfo& omdb, TitleInfo const& inferred) {
 }
 } // namespace
 
-auto Formatter::create(std::shared_ptr<TitleCache> title_cache, Templates const& templates) -> Result<Formatter> {
-	if (!title_cache) {
+auto Formatter::create(std::shared_ptr<TitleDatabase> title_database, Templates const& templates) -> Result<Formatter> {
+	if (!title_database) {
 		return to_error(Error::Type::Argument, "Passed TitleCache is null");
 	}
 
 	auto ret = Formatter{};
-	ret.m_title_cache = std::move(title_cache);
+	ret.m_title_database = std::move(title_database);
 	return Interpolator::create(templates).transform([&](Interpolator interpolator) {
 		ret.m_interpolator = std::move(interpolator);
 		return std::move(ret);
@@ -66,7 +66,7 @@ auto Formatter::get_omdb_title(VideoFile const& source, bool const add_orphaned)
 		return {};
 	}
 
-	auto omdb_title = m_title_cache->get_omdb_title(source.title);
+	auto omdb_title = m_title_database->get_omdb_title(source.title, imdb_id_override);
 	if (!omdb_title && add_orphaned) {
 		push_orphan(source.path);
 	}

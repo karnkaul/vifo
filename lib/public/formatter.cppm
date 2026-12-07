@@ -1,7 +1,7 @@
 export module vifo.formatter;
 
 export import vifo.video;
-export import vifo.title_cache;
+export import vifo.title_database;
 export import vifo.expression;
 
 export namespace vifo {
@@ -9,7 +9,7 @@ class Formatter {
   public:
 	static constexpr std::string_view subtitles_directory_v{"subs"};
 
-	[[nodiscard]] static auto create(std::shared_ptr<TitleCache> title_cache, Templates const& templates)
+	[[nodiscard]] static auto create(std::shared_ptr<TitleDatabase> title_database, Templates const& templates)
 		-> Result<Formatter>;
 
 	[[nodiscard]] auto format_directories(std::span<VideoDirectory const> directories,
@@ -21,6 +21,7 @@ class Formatter {
 	}
 
 	std::string_view subtitles_directory{subtitles_directory_v};
+	std::string_view imdb_id_override{};
 
   private:
 	enum class VideoType : std::int8_t { Movie, Episode };
@@ -38,7 +39,7 @@ class Formatter {
 
 	void push_orphan(fs::path path);
 
-	std::shared_ptr<TitleCache> m_title_cache;
+	std::shared_ptr<TitleDatabase> m_title_database;
 	Interpolator m_interpolator;
 
 	Environment m_environment{};
