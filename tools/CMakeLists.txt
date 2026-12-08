@@ -8,4 +8,3 @@ function(add_tool NAME SOURCE)
 endfunction()
 
 add_tool(mirror-tree mirror_tree.cpp)
-add_tool(vifo-reformat reformat.cpp)

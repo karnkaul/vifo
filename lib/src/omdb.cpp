@@ -22,7 +22,23 @@ constexpr auto title_v = std::string_view{"t"};
 constexpr auto season_v = std::string_view{"Season"};
 constexpr auto episode_v = std::string_view{"Episode"};
 constexpr auto year_v = std::string_view{"y"};
+constexpr auto imdb_id_v = std::string_view{"i"};
 } // namespace key
+
+[[nodiscard]] constexpr auto is_imdb_id(std::string_view query) {
+	if (!query.starts_with("tt")) {
+		return false;
+	}
+	query.remove_prefix(2);
+	while (!query.empty()) {
+		auto const front = query.front();
+		if (front < '0' || front > '9') {
+			return false;
+		}
+		query.remove_prefix(1);
+	}
+	return true;
+}
 
 struct RequestBuilder {
 	auto add_query(std::string_view const key, std::string value) -> RequestBuilder& {
@@ -37,10 +53,6 @@ struct RequestBuilder {
 			return *this;
 		}
 		return add_query(key::type_v, std::string{type});
-	}
-
-	auto add_title(std::string_view const title) -> RequestBuilder& {
-		return add_query(key::title_v, http::escape(title));
 	}
 
 	auto add_season(std::optional<int> const season) -> RequestBuilder& {
@@ -62,6 +74,17 @@ struct RequestBuilder {
 			return *this;
 		}
 		return add_query(key::year_v, std::format("{}", *year));
+	}
+
+	auto add_title_or_imdb_id(std::string_view const query) -> RequestBuilder& {
+		if (query.empty()) {
+			return *this;
+		}
+
+		if (is_imdb_id(query)) {
+			return add_query(key::imdb_id_v, std::string{query});
+		}
+		return add_query(key::title_v, std::string{query});
 	}
 
 	auto build() -> http::Request { return std::move(request); }
@@ -94,54 +117,54 @@ class Service : public IService {
 	}
 
   private:
-	struct Query {
-		std::string_view title{};
+	struct Search {
+		std::string_view query{};
 		std::optional<int> season{};
 		std::optional<int> episode{};
 		std::optional<int> year{};
 	};
 
-	[[nodiscard]] static auto build_request(Query const& query, std::string_view type) -> kcurl::http::Request {
+	[[nodiscard]] static auto build_request(Search const& search, std::string_view type) -> kcurl::http::Request {
 		return RequestBuilder{}
 			.add_type(type)
-			.add_title(query.title)
-			.add_season(query.season)
-			.add_episode(query.episode)
-			.add_year(query.year)
+			.add_title_or_imdb_id(search.query)
+			.add_season(search.season)
+			.add_episode(search.episode)
+			.add_year(search.year)
 			.build();
 	}
 
-	[[nodiscard]] auto search_generic(std::string_view const title, std::optional<int> const year) const
+	[[nodiscard]] auto search_generic(std::string_view const query, std::optional<int> const year) const
 		-> http::Result<dj::Json> final {
-		auto const query = Query{.title = title, .year = year};
-		return perform_search(query, {});
+		auto const search = Search{.query = query, .year = year};
+		return perform_search(search, {});
 	}
 
-	[[nodiscard]] auto search_movie(std::string_view const title, std::optional<int> const year) const
+	[[nodiscard]] auto search_movie(std::string_view const query, std::optional<int> const year) const
 		-> http::Result<Movie> final {
-		auto const query = Query{.title = title, .year = year};
-		return perform_search(query, type_name_map.to_name(Type::Movie)).transform(&to_type<Movie>);
+		auto const search = Search{.query = query, .year = year};
+		return perform_search(search, type_name_map.to_name(Type::Movie)).transform(&to_type<Movie>);
 	}
 
-	[[nodiscard]] auto search_episode(std::string_view const title,
+	[[nodiscard]] auto search_episode(std::string_view const query,
 									  int const season,
 									  int const episode,
 									  std::optional<int> const year) const -> http::Result<Episode> final {
-		auto const query = Query{.title = title, .season = season, .episode = episode, .year = year};
-		return perform_search(query, type_name_map.to_name(Type::Episode)).transform(&to_type<Episode>);
+		auto const search = Search{.query = query, .season = season, .episode = episode, .year = year};
+		return perform_search(search, type_name_map.to_name(Type::Episode)).transform(&to_type<Episode>);
 	}
 
-	[[nodiscard]] auto search_season(std::string_view const title,
+	[[nodiscard]] auto search_season(std::string_view const query,
 									 int const season,
 									 std::optional<int> const year) const -> http::Result<Season> final {
-		auto const query = Query{.title = title, .season = season, .year = year};
-		return perform_search(query, type_name_map.to_name(Type::Series)).transform(&to_type<Season>);
+		auto const search = Search{.query = query, .season = season, .year = year};
+		return perform_search(search, type_name_map.to_name(Type::Series)).transform(&to_type<Season>);
 	}
 
-	[[nodiscard]] auto search_series(std::string_view const title, std::optional<int> const year) const
+	[[nodiscard]] auto search_series(std::string_view const query, std::optional<int> const year) const
 		-> http::Result<Series> final {
-		auto const query = Query{.title = title, .year = year};
-		return perform_search(query, type_name_map.to_name(Type::Series)).transform(&to_type<Series>);
+		auto const search = Search{.query = query, .year = year};
+		return perform_search(search, type_name_map.to_name(Type::Series)).transform(&to_type<Series>);
 	}
 
 	[[nodiscard]] auto create_secret() const -> http::Query {
@@ -151,7 +174,7 @@ class Service : public IService {
 		};
 	}
 
-	[[nodiscard]] auto perform_search(Query const& query, std::string_view type) const -> http::Result<dj::Json> {
+	[[nodiscard]] auto perform_search(Search const& query, std::string_view type) const -> http::Result<dj::Json> {
 		return m_gateway.get_json(build_request(query, type), create_secret())
 			.and_then([](http::Response<dj::Json> response) {
 				return validate_response(std::move(response));

@@ -68,13 +68,15 @@ enum class ReformatFlag : std::uint8_t {
 [[nodiscard]] constexpr auto enable_enum_bitops(ReformatFlag /*unused*/) { return true; }
 
 struct SeasonIndex {
-	auto operator==(SeasonIndex const&) const -> bool = default;
+	auto operator<=>(SeasonIndex const&) const = default;
 
 	int season{};
 };
 
 struct EpisodeIndex {
-	auto operator==(EpisodeIndex const&) const -> bool = default;
+	[[nodiscard]] constexpr auto to_season_index() const -> SeasonIndex { return SeasonIndex{.season = season}; }
+
+	auto operator<=>(EpisodeIndex const&) const = default;
 
 	int season{};
 	int episode{};
@@ -108,6 +110,7 @@ struct TitleInfo {
 	[[nodiscard]] auto is_episode() const -> bool { return episode_index.has_value(); }
 
 	std::string title{};
+	std::string imdb_id{};
 	std::string episode_title{};
 	std::optional<EpisodeIndex> episode_index{};
 	std::optional<int> year{};

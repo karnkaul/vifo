@@ -9,46 +9,34 @@ import klib.log;
 export namespace vifo {
 class Agent {
   public:
-	bool dry_run{};
-	bool noconfirm{};
+	[[nodiscard]] static auto create(fs::path const& config_path = {}) -> Result<Agent>;
 
-  protected:
-	[[nodiscard]] auto print_and_rename_manifest(Manifest manifest) const -> ExitCode;
+	[[nodiscard]] auto identify_source(fs::path const& source_path, std::string_view imdb_id = {}) const -> ExitCode;
 
-	klib::log::Typed<Agent> m_log{};
-};
-
-class FormatAgent : public Agent {
-  public:
-	[[nodiscard]] static auto create(fs::path const& config_path = {}) -> Result<FormatAgent>;
-
-	[[nodiscard]] auto identify_source(fs::path const& source_path) const -> ExitCode;
-
-	[[nodiscard]] auto format_sources(std::span<fs::path const> source_paths) -> ExitCode;
-	[[nodiscard]] auto format_source(fs::path const& source_path) -> ExitCode {
-		return format_sources({&source_path, 1});
+	[[nodiscard]] auto format_sources(std::span<fs::path const> source_paths, std::string_view imdb_id_override = {})
+		-> ExitCode;
+	[[nodiscard]] auto format_source(fs::path const& source_path, std::string_view imdb_id_override = {}) -> ExitCode {
+		return format_sources({&source_path, 1}, imdb_id_override);
 	}
 
 	fs::path target_directory{};
 
+	bool dry_run{};
+	bool noconfirm{};
+
   private:
-	[[nodiscard]] auto format_directories(std::span<VideoDirectory const> directories) -> ExitCode;
+	explicit Agent();
+
+	[[nodiscard]] auto print_and_rename_manifest(Manifest manifest) const -> ExitCode;
+
+	[[nodiscard]] auto format_directories(std::span<VideoDirectory const> directories,
+										  std::string_view imdb_id_override) -> ExitCode;
+
+	klib::log::Typed<Agent> m_log{};
 
 	ConfigLoader m_config_loader{};
-	std::shared_ptr<TitleCache> m_title_cache;
+	std::unique_ptr<omdb::IService> m_omdb;
+	std::shared_ptr<TitleDatabase> m_title_database;
 	Formatter m_formatter;
-};
-
-class ReformatAgent : public Agent {
-  public:
-	[[nodiscard]] static auto create(std::string_view pattern) -> Result<ReformatAgent>;
-
-	[[nodiscard]] auto reformat_path(fs::path const& path) -> ExitCode;
-
-	ReformatFlag flags{ReformatFlag::All};
-	bool recurse_into_source{};
-
-  private:
-	Reformatter m_reformatter;
 };
 } // namespace vifo

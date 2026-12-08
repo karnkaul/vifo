@@ -76,6 +76,7 @@ auto util::cleanup_title_text(std::string_view const text) -> std::string {
 	auto ret = std::string{text};
 	std::ranges::replace(ret, '.', ' ');
 	std::ranges::replace(ret, '_', ' ');
+	std::ranges::replace(ret, '`', '\'');
 	return ret;
 }
 
@@ -89,7 +90,10 @@ auto util::sanitize_for_path(std::string_view const text, char const replace) ->
 				continue;
 			}
 			c = replace;
+		} else if (c == '`') {
+			c = '\'';
 		}
+
 		ret.push_back(c);
 	}
 	return ret;
@@ -162,37 +166,88 @@ namespace {
 	};
 }
 
+struct Word {
+	std::string_view lexeme{};
+	std::optional<char> separator{};
+};
+
+constexpr std::string_view word_separators_v{" .-_"};
+
+[[nodiscard]] constexpr auto trim_title(std::string_view title) -> std::string_view {
+	while (!title.empty() && word_separators_v.contains(title.front())) {
+		title.remove_prefix(1);
+	}
+	while (!title.empty() && word_separators_v.contains(title.back())) {
+		title.remove_suffix(1);
+	}
+	return title;
+}
+
+class WordScanner {
+  public:
+	explicit constexpr WordScanner(std::string_view const text) : m_remain(text) {}
+
+	[[nodiscard]] constexpr auto scan_next(Word& out) -> bool {
+		if (m_remain.empty()) {
+			out = {};
+			return false;
+		}
+
+		auto const i = m_remain.find_first_of(word_separators_v);
+		if (i == std::string_view::npos) {
+			out = Word{.lexeme = m_remain};
+			m_remain = {};
+			return true;
+		}
+
+		out = Word{.lexeme = m_remain.substr(0, i), .separator = m_remain.at(i)};
+		m_remain.remove_prefix(i + 1);
+		return true;
+	}
+
+  private:
+	std::string_view m_remain;
+};
+
+[[nodiscard]] constexpr auto starts_with_bracket(std::string_view const text) {
+	return text.starts_with('(') || text.starts_with('[');
+}
+
+auto match_to(std::cmatch& out, std::regex const& regex, std::string_view const text) -> bool {
+	return std::regex_match(text.data(), text.data() + text.size(), out, regex);
+}
+
 auto search_to(std::cmatch& out, std::regex const& regex, std::string_view const text) -> bool {
 	return std::regex_search(text.data(), text.data() + text.size(), out, regex);
 }
 
-struct TitleYear {
-	std::string title{};
-	std::optional<int> year{};
-};
-
-class ComponentMatcher {
+class WordMatcher {
   public:
-	[[nodiscard]] static auto self() -> ComponentMatcher const& {
-		static auto const s_ret = ComponentMatcher{};
+	[[nodiscard]] static auto self() -> WordMatcher const& {
+		static auto const s_ret = WordMatcher{};
 		return s_ret;
 	}
 
-	explicit ComponentMatcher() noexcept(false)
+	explicit WordMatcher() noexcept(false)
 		: m_year(R"([1-9]\d{3})"),
 		  m_episode_index(R"([Ss]\d{2}[Ee]\d{2})"),
 		  m_resolution(R"([1-9]\d{2}(\d)?[a-z]+)") {}
 
-	auto search_year(std::cmatch& out, std::string_view const text) const -> bool {
-		return search_to(out, m_year, text);
+	[[nodiscard]] auto is_metadata(std::string_view const word) const -> bool {
+		auto match = std::cmatch{};
+		return match_resolution(match, word) || match_year(match, word);
 	}
 
-	auto search_episode_index(std::cmatch& out, std::string_view const text) const -> bool {
+	[[nodiscard]] auto search_episode_index(std::cmatch& out, std::string_view const text) const -> bool {
 		return search_to(out, m_episode_index, text);
 	}
 
-	auto search_resolution(std::cmatch& out, std::string_view const text) const -> bool {
-		return search_to(out, m_resolution, text);
+	[[nodiscard]] auto match_year(std::cmatch& out, std::string_view const text) const -> bool {
+		return match_to(out, m_year, text);
+	}
+
+	[[nodiscard]] auto match_resolution(std::cmatch& out, std::string_view const text) const -> bool {
+		return match_to(out, m_resolution, text);
 	}
 
   private:
@@ -201,50 +256,47 @@ class ComponentMatcher {
 	std::regex m_resolution;
 };
 
-[[nodiscard]] constexpr auto is_garbage(char const c) {
-	return c == '[' || c == ']' || c == '(' || c == ')' || c == '.' || c == ' ';
+[[nodiscard]] auto scan_title(std::string_view const text) {
+	auto ret = std::string{};
+	auto scaner = WordScanner{text};
+	auto word = Word{};
+	while (scaner.scan_next(word)) {
+		auto const is_metadata = starts_with_bracket(word.lexeme) || WordMatcher::self().is_metadata(word.lexeme);
+		if (is_metadata) {
+			if (!ret.empty()) {
+				break;
+			}
+
+			continue;
+		}
+
+		ret.append(word.lexeme);
+		if (word.separator) {
+			ret.push_back(*word.separator);
+		}
+	}
+	return std::string{trim_title(ret)};
 }
 
-[[nodiscard]] constexpr auto trim_title(std::string_view title) -> std::string_view {
-	while (!title.empty() && is_garbage(title.front())) {
-		title.remove_prefix(1);
-	}
-	while (!title.empty() && is_garbage(title.back())) {
-		title.remove_suffix(1);
-	}
-	return title;
-}
+struct EpisodeMatch {
+	[[nodiscard]] static auto create(std::string_view const text) -> std::optional<EpisodeMatch> {
+		auto match = std::cmatch{};
+		if (!WordMatcher::self().search_episode_index(match, text)) {
+			return {};
+		}
 
-[[nodiscard]] auto to_prefix(std::cmatch const& match) {
-	return trim_title({match.prefix().first, match.prefix().second});
-}
-
-[[nodiscard]] auto to_prefix_else_suffix(std::cmatch const& match) {
-	auto ret = to_prefix(match);
-	if (ret.empty()) {
-		ret = trim_title({match.suffix().first, match.suffix().second});
-	}
-	return ret;
-}
-
-[[nodiscard]] auto to_title_year(std::string_view text) -> TitleYear {
-	auto ret = TitleYear{};
-
-	auto match = std::cmatch{};
-	if (ComponentMatcher::self().search_resolution(match, text)) {
-		text = to_prefix(match);
+		return EpisodeMatch{
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+			.index = to_episode_index({match[0].first, match[0].second}),
+			.prefix = {match.prefix().first, match.prefix().second},
+			.suffix = {match.suffix().first, match.suffix().second},
+		};
 	}
 
-	if (ComponentMatcher::self().search_year(match, text)) {
-		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-		auto const year_text = std::string_view{match[0].first, match[0].second};
-		ret.year = klib::string_to_number(year_text, 0);
-		text = to_prefix_else_suffix(match);
-	}
-
-	ret.title = trim_title(text);
-	return ret;
-}
+	EpisodeIndex index{};
+	std::string_view prefix{};
+	std::string_view suffix{};
+};
 
 class TitleParser {
   public:
@@ -253,39 +305,33 @@ class TitleParser {
 
 		auto const stem = path.stem().string();
 		if (!parse_episode(stem)) {
-			parse_title_year(stem);
+			m_ret.title = scan_title(stem);
 		}
 		return std::move(m_ret);
 	}
 
   private:
 	auto parse_episode(std::string_view const stem) -> bool {
-		auto match = std::cmatch{};
-		if (!ComponentMatcher::self().search_episode_index(match, stem)) {
+		auto match = EpisodeMatch::create(stem);
+		if (!match) {
 			return false;
 		}
 
-		auto const pre_index = std::string_view{match.prefix().first, match.prefix().second};
-		auto const post_index = std::string_view{match.suffix().first, match.suffix().second};
-
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-		m_ret.episode_index = to_episode_index(std::string_view{match[0].first, match[0].second});
-		parse_title_year(pre_index);
+		m_ret.episode_index = match->index;
+		if (!match->prefix.empty()) {
+			m_ret.title = scan_title(match->prefix);
+		}
 
-		auto const title_year = to_title_year(post_index);
-		m_ret.episode_title = title_year.title;
+		if (m_ret.title.empty() && m_parent.has_parent_path()) {
+			m_ret.title = scan_title(m_parent.parent_path().stem().string());
+		}
 
-		if (!m_ret.year) {
-			m_ret.year = title_year.year;
+		if (!match->suffix.empty()) {
+			m_ret.episode_title = scan_title(match->suffix);
 		}
 
 		return true;
-	}
-
-	void parse_title_year(std::string_view const stem) {
-		auto title_year = to_title_year(stem);
-		m_ret.title = std::string{title_year.title};
-		m_ret.year = title_year.year;
 	}
 
 	TitleInfo m_ret{};
@@ -301,6 +347,8 @@ auto util::to_table(TitleInfo const& title_info) -> std::string {
 
 	auto row = std::vector<std::string>{};
 	row = {"title", title_info.title};
+	table.push_row(std::move(row));
+	row = {"imdb id", title_info.imdb_id};
 	table.push_row(std::move(row));
 	row = {"episode title", title_info.episode_title};
 	table.push_row(std::move(row));

@@ -9,6 +9,7 @@ enum class Identifier : std::int8_t {
 	SeasonIndex,
 	EpisodeTitle,
 	EpisodeIndex,
+	ImdbId,
 };
 auto const identifier_name_map = klib::EnumNameMap<Identifier>{
 	{Identifier::Title, "title"},
@@ -16,6 +17,7 @@ auto const identifier_name_map = klib::EnumNameMap<Identifier>{
 	{Identifier::EpisodeTitle, "episode_title"},
 	{Identifier::SeasonIndex, "season_index"},
 	{Identifier::EpisodeIndex, "episode_index"},
+	{Identifier::ImdbId, "imdb_id"},
 };
 
 class Expression {

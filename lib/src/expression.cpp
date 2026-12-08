@@ -91,13 +91,14 @@ void Environment::set_title(TitleInfo title_info) {
 
 	set_value(Identifier::EpisodeTitle, std::move(title_info.episode_title));
 
-	auto season_index = title_info.episode_index
-							? std::format("{}", SeasonIndex{.season = title_info.episode_index->season})
-							: std::string{};
+	auto season_index =
+		title_info.episode_index ? std::format("{}", title_info.episode_index->to_season_index()) : std::string{};
 	set_value(Identifier::SeasonIndex, std::move(season_index));
 
 	auto episode_index = title_info.episode_index ? std::format("{}", *title_info.episode_index) : std::string{};
 	set_value(Identifier::EpisodeIndex, std::move(episode_index));
+
+	set_value(Identifier::ImdbId, std::move(title_info.imdb_id));
 }
 
 auto Environment::interpolate(Expression const& expression) const -> std::string {
